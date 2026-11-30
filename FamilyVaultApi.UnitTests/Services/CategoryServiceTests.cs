@@ -91,6 +91,29 @@ namespace FamilyVaultApi.UnitTests.Services
             _repositoryMock.Verify(x => x.AddAsync(It.IsAny<CreateCategoryDto>(), It.IsAny<string?>()), Times.Never);
         }
 
+        [Fact]
+        public async Task CreateAsync_WhenUserAlreadySeesCategoryWithSameDescription_ShouldThrowConflictAndNotCreate()
+        {
+            var dto = CreateCategoryDtoBuilder.New().WithDescription(" Lazer ").Build();
+            _repositoryMock.Setup(x => x.DescriptionExistsAsync(" Lazer ", "user-1", null)).ReturnsAsync(true);
+
+            Func<Task> act = () => _service.CreateAsync(dto, User);
+
+            (await act.Should().ThrowAsync<ConflictException>()).WithMessage("*\"Lazer\"*");
+            _repositoryMock.Verify(x => x.AddAsync(It.IsAny<CreateCategoryDto>(), It.IsAny<string?>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task CreateAsync_WhenCallerIsAdministrator_ShouldCheckDescriptionOnlyAmongGlobalCategories()
+        {
+            var dto = CreateCategoryDtoBuilder.New().Build();
+
+            await _service.CreateAsync(dto, Admin);
+
+            _repositoryMock.Verify(x => x.DescriptionExistsAsync(dto.Description, null, null), Times.Once);
+            _repositoryMock.Verify(x => x.AddAsync(dto, null), Times.Once);
+        }
+
         // ── GetAllAsync ──────────────────────────────────────────────────────
 
         [Fact]
@@ -344,6 +367,31 @@ namespace FamilyVaultApi.UnitTests.Services
 
             await _service.UpdateAsync(5, dto, Admin);
 
+            _repositoryMock.Verify(x => x.UpdateAsync(5, dto), Times.Once);
+        }
+
+        [Fact]
+        public async Task UpdateAsync_WhenAnotherVisibleCategoryHasSameDescription_ShouldThrowConflictAndNotUpdate()
+        {
+            var dto = UpdateCategoryDtoBuilder.New().WithDescription("Lazer").WithCategoryPurposeId(3).Build();
+            SetUpAccess(5, ownerId: "user-1", purposeId: 3);
+            _repositoryMock.Setup(x => x.DescriptionExistsAsync("Lazer", "user-1", 5)).ReturnsAsync(true);
+
+            Func<Task> act = () => _service.UpdateAsync(5, dto, User);
+
+            await act.Should().ThrowAsync<ConflictException>();
+            _repositoryMock.Verify(x => x.UpdateAsync(It.IsAny<int>(), It.IsAny<UpdateCategoryDto>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task UpdateAsync_WhenAdministratorUpdatesPersonalCategory_ShouldCheckDescriptionAmongOwnerCategoriesIgnoringItself()
+        {
+            var dto = UpdateCategoryDtoBuilder.New().WithCategoryPurposeId(3).Build();
+            SetUpAccess(5, ownerId: "outro-usuario", purposeId: 3);
+
+            await _service.UpdateAsync(5, dto, Admin);
+
+            _repositoryMock.Verify(x => x.DescriptionExistsAsync(dto.Description, "outro-usuario", 5), Times.Once);
             _repositoryMock.Verify(x => x.UpdateAsync(5, dto), Times.Once);
         }
 

@@ -28,6 +28,8 @@ namespace FamilyVaultApi.Services.Service
             // Administrator cria categoria global; User cria categoria pessoal
             var ownerUserId = userClaims.IsInRole("Administrator") ? null : GetCallerId(userClaims);
 
+            await EnsureDescriptionIsFreeAsync(dto.Description, ownerUserId, null);
+
             return await _categoryRepository.AddAsync(dto, ownerUserId);
         }
 
@@ -57,6 +59,8 @@ namespace FamilyVaultApi.Services.Service
             if (dto.CategoryPurposeId != info.CategoryPurposeId && await _categoryRepository.CountTransactionsAsync(id) > 0)
                 throw new ConflictException("Não é possível trocar a finalidade de uma categoria em uso.");
 
+            await EnsureDescriptionIsFreeAsync(dto.Description, info.UserId, id);
+
             return await _categoryRepository.UpdateAsync(id, dto);
         }
 
@@ -84,6 +88,13 @@ namespace FamilyVaultApi.Services.Service
         private static string? GetVisibilityUserId(ClaimsPrincipal userClaims)
         {
             return userClaims.IsInRole("Administrator") ? null : GetCallerId(userClaims);
+        }
+
+        // ownerUserId nulo: confere entre as globais; preenchido: entre as globais e as desse usuário
+        private async Task EnsureDescriptionIsFreeAsync(string description, string? ownerUserId, int? ignoreCategoryId)
+        {
+            if (await _categoryRepository.DescriptionExistsAsync(description, ownerUserId, ignoreCategoryId))
+                throw new ConflictException($"Já existe uma categoria chamada \"{description.Trim()}\".");
         }
 
         private async Task<CategoryAccessInfo> EnsureCanModifyCategoryAsync(int categoryId, ClaimsPrincipal userClaims)

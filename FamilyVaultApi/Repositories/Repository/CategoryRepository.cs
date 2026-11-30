@@ -165,6 +165,15 @@ namespace FamilyVaultApi.Repositories.Repository
                 .AnyAsync(x => x.CategoryId == categoryId && (x.UserId == null || x.UserId == userId));
         }
 
+        // Mesmo nome (sem diferenciar maiúsculas nem espaços nas pontas) entre as categorias que o dono enxerga
+        public async Task<bool> DescriptionExistsAsync(string description, string? ownerUserId, int? ignoreCategoryId)
+        {
+            var descriptionLower = description.Trim().ToLower();
+
+            return await VisibleCategories(ownerUserId)
+                .AnyAsync(x => x.CategoryId != ignoreCategoryId && x.Description.Trim().ToLower() == descriptionLower);
+        }
+
         public async Task<CategoryPurposeCode?> GetPurposeCodeAsync(int categoryId)
         {
             var code = await _context.Categories

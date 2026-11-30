@@ -16,5 +16,6 @@ namespace FamilyVaultApi.Repositories.IRepository
         Task<CategoryAccessInfo?> GetAccessInfoAsync(int categoryId);
         Task<int> CountTransactionsAsync(int categoryId);
         Task<bool> IsAvailableToUserAsync(int categoryId, string userId);
+        Task<bool> DescriptionExistsAsync(string description, string? ownerUserId, int? ignoreCategoryId);
     }
 }
