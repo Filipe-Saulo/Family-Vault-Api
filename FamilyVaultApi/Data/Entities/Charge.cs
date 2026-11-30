@@ -14,6 +14,8 @@ namespace FamilyVaultApi.Data.Entities
         public DateTime? DueDate { get; set; }
         public string? Barcode { get; set; }
         public int? SuggestedCategoryId { get; set; }
+        // Pendente sem sugestão que deve passar de novo pela IA, porque o usuário criou ou mudou uma categoria de despesa
+        public bool NeedsCategorySuggestion { get; set; }
         public int? PossibleDuplicateTransactionId { get; set; }
         public int? PossibleDuplicateChargeId { get; set; }
         public ChargeStatus Status { get; set; }

@@ -43,6 +43,17 @@ namespace FamilyVaultApi.IntegrationTests.Http
             return Task.FromResult(new ChargeExtractionResult { IsCharge = false });
         }
 
+        // Nova sugestão de categoria: o teste define a resposta; sem regra, nenhuma categoria serve
+        public Func<ChargeCategorySuggestionInput, IReadOnlyDictionary<int, int?>>? SuggestCategories { get; set; }
+        public List<ChargeCategorySuggestionInput> SuggestionCalls { get; } = new();
+
+        public Task<IReadOnlyDictionary<int, int?>> SuggestCategoriesAsync(ChargeCategorySuggestionInput input, CancellationToken cancellationToken)
+        {
+            lock (_lock) SuggestionCalls.Add(input);
+            return Task.FromResult(SuggestCategories?.Invoke(input)
+                ?? input.Charges.ToDictionary(c => c.ChargeId, _ => (int?)null));
+        }
+
         // Nos bytes ou, num PDF real (o aberto pela senha), no conteúdo descomprimido das páginas
         private static bool Contains(byte[] content, string marker) =>
             Encoding.Latin1.GetString(content).Contains(marker, StringComparison.Ordinal)

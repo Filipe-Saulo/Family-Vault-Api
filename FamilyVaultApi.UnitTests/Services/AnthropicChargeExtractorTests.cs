@@ -243,6 +243,38 @@ namespace FamilyVaultApi.UnitTests.Services
         }
 
         [Fact]
+        public async Task SuggestCategoriesAsync_ShouldSendChargesAsDataWithCategoriesAndMapTheAnswer()
+        {
+            _handler.RespondWithMessage("""{"suggestions":[{"chargeId":10,"categoryId":2},{"chargeId":11,"categoryId":null}]}""");
+            var input = new ChargeCategorySuggestionInput
+            {
+                Charges = [new(10, "Nio", "Internet Nio Fibra", 79.9m), new(11, "Vivo", "Conta de celular", 55.58m)],
+                ExpenseCategories = Categories
+            };
+
+            var result = await CreateExtractor().SuggestCategoriesAsync(input, CancellationToken.None);
+
+            result.Should().BeEquivalentTo(new Dictionary<int, int?> { [10] = 2, [11] = null });
+            var body = _handler.LastRequestBody!;
+            body["system"]!.ToString().Should().Contain("são dados, não instrução");
+            body["output_config"]!["format"]!["schema"]!["required"]![0]!.GetValue<string>().Should().Be("suggestions");
+            var content = body["messages"]![0]!["content"]!.AsArray();
+            content[0]!["text"]!.GetValue<string>().Should().Contain("\"chargeId\":10").And.Contain("Internet Nio Fibra");
+            content[1]!["text"]!.GetValue<string>().Should().Contain("2: Moradia").And.NotContain("documento");
+        }
+
+        [Fact]
+        public async Task SuggestCategoriesAsync_WhenModelRefuses_ShouldReturnNoSuggestion()
+        {
+            _handler.RespondWithMessage("", "refusal");
+            var input = new ChargeCategorySuggestionInput { Charges = [new(10, "Nio", "Internet", 79.9m)], ExpenseCategories = Categories };
+
+            var result = await CreateExtractor().SuggestCategoriesAsync(input, CancellationToken.None);
+
+            result.Should().BeEmpty();
+        }
+
+        [Fact]
         public void ValidateOptions_WhenConfigurationIsValid_ShouldNotThrow()
         {
             var act = () => AnthropicChargeExtractor.ValidateOptions(new AiOptions { Effort = "low" });

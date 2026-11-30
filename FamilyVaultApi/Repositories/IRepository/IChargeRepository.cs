@@ -37,6 +37,12 @@ namespace FamilyVaultApi.Repositories.IRepository
         Task CompleteDocumentAsync(int documentId, InboundDocumentStatus status, string? failureReason, Charge? charge);
         Task<int> RequeueStuckDocumentsAsync(DateTime startedBefore, int maxAttempts);
         Task<List<ChargeCategoryOption>> GetExpenseCategoriesAsync(string userId);
+
+        // Nova sugestão de categoria (needs_category_suggestion)
+        Task<string?> GetNextUserNeedingCategorySuggestionAsync();
+        Task<List<ChargeSuggestionItem>> GetChargesNeedingCategorySuggestionAsync(string userId, int take);
+        // Grava as sugestões só onde a conta segue pendente e sem sugestão, e tira a marca de todas as contas enviadas
+        Task ApplyCategorySuggestionsAsync(IReadOnlyCollection<int> chargeIds, IReadOnlyDictionary<int, int> suggestions);
         Task<bool> UserHasChargeWithBarcodeAsync(string userId, string barcode);
         // Outro anexo do mesmo e-mail já virou conta, pelo arquivo ou pelo corpo (ExternalId com o prefixo da mensagem)
         Task<bool> MessageHasChargeAsync(string userId, string messagePrefix);

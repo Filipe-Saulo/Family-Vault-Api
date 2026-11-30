@@ -30,7 +30,9 @@ namespace FamilyVaultApi.Services.Service
 
             await EnsureDescriptionIsFreeAsync(dto.Description, ownerUserId, null);
 
-            return await _categoryRepository.AddAsync(dto, ownerUserId);
+            var created = await _categoryRepository.AddAsync(dto, ownerUserId);
+            await _categoryRepository.MarkPendingChargesForCategorySuggestionAsync(created.CategoryId);
+            return created;
         }
 
         public async Task<PagedResult<CategoryResponseDto>> GetAllAsync(CategoryQueryRequestDto query, ClaimsPrincipal userClaims)
@@ -61,7 +63,9 @@ namespace FamilyVaultApi.Services.Service
 
             await EnsureDescriptionIsFreeAsync(dto.Description, info.UserId, id);
 
-            return await _categoryRepository.UpdateAsync(id, dto);
+            var updated = await _categoryRepository.UpdateAsync(id, dto);
+            await _categoryRepository.MarkPendingChargesForCategorySuggestionAsync(id);
+            return updated;
         }
 
         public async Task DeleteAsync(int id, ClaimsPrincipal userClaims)

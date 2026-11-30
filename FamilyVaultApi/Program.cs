@@ -234,6 +234,7 @@ if (!string.IsNullOrWhiteSpace(aiOptions.ApiKey))
 // Por fábrica: sem chave não há IChargeExtractor, e a validação de DI do ambiente Development recusaria o registro
 // direto. O worker só resolve o processador quando há extrator registrado.
 builder.Services.AddScoped(sp => ActivatorUtilities.CreateInstance<ChargeDocumentProcessor>(sp));
+builder.Services.AddScoped(sp => ActivatorUtilities.CreateInstance<ChargeCategorySuggestionProcessor>(sp));
 builder.Services.AddHostedService<ChargeProcessingWorker>();
 //dashboard
 builder.Services.AddScoped<IDashboardService, DashboardService>();

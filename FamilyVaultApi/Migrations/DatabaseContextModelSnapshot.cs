@@ -242,6 +242,10 @@ namespace FamilyVaultApi.Migrations
                         .HasColumnType("nvarchar(200)")
                         .HasColumnName("issuer");
 
+                    b.Property<bool>("NeedsCategorySuggestion")
+                        .HasColumnType("bit")
+                        .HasColumnName("needs_category_suggestion");
+
                     b.Property<int?>("PossibleDuplicateChargeId")
                         .HasColumnType("int")
                         .HasColumnName("possible_duplicate_charge_id");
