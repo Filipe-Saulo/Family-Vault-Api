@@ -2,6 +2,15 @@ namespace FamilyVaultApi.Models.Internal
 {
     public record ChargeCategoryOption(int Id, string Name);
 
+    // Conta já lida que volta à IA só para sugerir a categoria (sem o documento)
+    public record ChargeSuggestionItem(int ChargeId, string? Issuer, string? Description, decimal? Amount);
+
+    public class ChargeCategorySuggestionInput
+    {
+        public IReadOnlyList<ChargeSuggestionItem> Charges { get; init; } = [];
+        public IReadOnlyList<ChargeCategoryOption> ExpenseCategories { get; init; } = [];
+    }
+
     public class ChargeExtractionInput
     {
         public byte[] Content { get; init; } = [];

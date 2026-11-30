@@ -355,6 +355,44 @@ namespace FamilyVaultApi.Repositories.Repository
             return categories.Select(c => new ChargeCategoryOption(c.CategoryId, c.Description)).ToList();
         }
 
+        public async Task<string?> GetNextUserNeedingCategorySuggestionAsync()
+        {
+            // Mesmo filtro da leitura das contas: uma marca que sobrou em conta já decidida não pode travar a fila
+            return await _context.Charges
+                .Where(c => c.NeedsCategorySuggestion && c.Status == ChargeStatus.PendingReview && c.SuggestedCategoryId == null)
+                .OrderBy(c => c.ChargeId)
+                .Select(c => c.UserId)
+                .FirstOrDefaultAsync();
+        }
+
+        public async Task<List<ChargeSuggestionItem>> GetChargesNeedingCategorySuggestionAsync(string userId, int take)
+        {
+            return await _context.Charges
+                .AsNoTracking()
+                .Where(c => c.UserId == userId && c.NeedsCategorySuggestion)
+                // Confirmada, descartada ou já sugerida depois da marca: não vai à IA (a marca sai no Apply)
+                .Where(c => c.Status == ChargeStatus.PendingReview && c.SuggestedCategoryId == null)
+                .OrderBy(c => c.ChargeId)
+                .Take(take)
+                .Select(c => new ChargeSuggestionItem(c.ChargeId, c.Issuer, c.Description, c.Amount))
+                .ToListAsync();
+        }
+
+        public async Task ApplyCategorySuggestionsAsync(IReadOnlyCollection<int> chargeIds, IReadOnlyDictionary<int, int> suggestions)
+        {
+            // A marca sai antes: uma falha ao gravar (ex.: categoria apagada no meio) não pode trazer as contas de volta à IA
+            await _context.Charges
+                .Where(c => chargeIds.Contains(c.ChargeId))
+                .ExecuteUpdateAsync(s => s.SetProperty(c => c.NeedsCategorySuggestion, false));
+
+            foreach (var (chargeId, categoryId) in suggestions)
+            {
+                await _context.Charges
+                    .Where(c => c.ChargeId == chargeId && c.Status == ChargeStatus.PendingReview && c.SuggestedCategoryId == null)
+                    .ExecuteUpdateAsync(s => s.SetProperty(c => c.SuggestedCategoryId, (int?)categoryId));
+            }
+        }
+
         public async Task<bool> UserHasChargeWithBarcodeAsync(string userId, string barcode)
         {
             return await _context.Charges.AnyAsync(c => c.UserId == userId && c.Barcode == barcode);

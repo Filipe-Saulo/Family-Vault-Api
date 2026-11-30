@@ -17,5 +17,7 @@ namespace FamilyVaultApi.Repositories.IRepository
         Task<int> CountTransactionsAsync(int categoryId);
         Task<bool> IsAvailableToUserAsync(int categoryId, string userId);
         Task<bool> DescriptionExistsAsync(string description, string? ownerUserId, int? ignoreCategoryId);
+        // Categoria de despesa nova ou alterada: as contas pendentes sem sugestão do dono (todas, se global) voltam à IA
+        Task MarkPendingChargesForCategorySuggestionAsync(int categoryId);
     }
 }

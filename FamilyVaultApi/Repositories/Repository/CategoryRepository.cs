@@ -137,6 +137,23 @@ namespace FamilyVaultApi.Repositories.Repository
             });
         }
 
+        public async Task MarkPendingChargesForCategorySuggestionAsync(int categoryId)
+        {
+            var category = await _context.Categories
+                .AsNoTracking()
+                .Where(c => c.CategoryId == categoryId)
+                .Select(c => new { c.UserId, PurposeCode = c.Purpose.Code })
+                .FirstOrDefaultAsync();
+            if (category == null || category.PurposeCode != "expense")
+                return;
+
+            var ownerUserId = category.UserId;
+            await _context.Charges
+                .Where(c => c.Status == ChargeStatus.PendingReview && c.SuggestedCategoryId == null && !c.NeedsCategorySuggestion
+                    && (ownerUserId == null || c.UserId == ownerUserId))
+                .ExecuteUpdateAsync(s => s.SetProperty(c => c.NeedsCategorySuggestion, true));
+        }
+
         // ownerUserId nulo: só as globais; preenchido: as globais e as desse usuário
         private IQueryable<Category> VisibleCategories(string? ownerUserId)
         {

@@ -26,6 +26,9 @@ namespace FamilyVaultApi.UnitTests.Services
         public CategoryServiceTests()
         {
             _repositoryMock = new Mock<ICategoryRepository>();
+            // O serviço usa o id criado para marcar as contas pendentes; cada teste pode sobrescrever
+            _repositoryMock.Setup(x => x.AddAsync(It.IsAny<CreateCategoryDto>(), It.IsAny<string?>()))
+                .ReturnsAsync(new CategoryResponseDto { CategoryId = 1 });
             _service = new CategoryService(_repositoryMock.Object);
         }
 
@@ -68,6 +71,7 @@ namespace FamilyVaultApi.UnitTests.Services
             result.Should().Be(expected);
             _repositoryMock.Verify(x => x.AddAsync(dto, "user-1"), Times.Once);
             _repositoryMock.Verify(x => x.AddAsync(It.IsAny<CreateCategoryDto>(), null), Times.Never);
+            _repositoryMock.Verify(x => x.MarkPendingChargesForCategorySuggestionAsync(2), Times.Once);
         }
 
         [Fact]
@@ -266,6 +270,7 @@ namespace FamilyVaultApi.UnitTests.Services
 
             result.Should().Be(expected);
             _repositoryMock.Verify(x => x.UpdateAsync(5, dto), Times.Once);
+            _repositoryMock.Verify(x => x.MarkPendingChargesForCategorySuggestionAsync(5), Times.Once);
         }
 
         [Fact]

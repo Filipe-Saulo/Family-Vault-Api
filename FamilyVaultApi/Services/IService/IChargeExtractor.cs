@@ -6,5 +6,9 @@ namespace FamilyVaultApi.Services.IService
     public interface IChargeExtractor
     {
         Task<ChargeExtractionResult> ExtractAsync(ChargeExtractionInput input, CancellationToken cancellationToken);
+
+        // Sugere a categoria de contas já lidas, só pelo texto delas. Devolve chargeId -> categoryId (null = nenhuma serve);
+        // quem valida os ids é o ChargeCategorySuggestionProcessor.
+        Task<IReadOnlyDictionary<int, int?>> SuggestCategoriesAsync(ChargeCategorySuggestionInput input, CancellationToken cancellationToken);
     }
 }

@@ -5,7 +5,7 @@ using Microsoft.Extensions.Options;
 namespace FamilyVaultApi.Services.Service
 {
     // Lê do banco a cada tick (sobrevive a reinício). Etapa 1: as verificações do Gmail (só com o Gmail configurado).
-    // Etapa 2: os documentos (só com IChargeExtractor registrado).
+    // Etapa 2: os documentos (só com IChargeExtractor registrado). Etapa 3: nova sugestão de categoria, um usuário por tick.
     public class ChargeProcessingWorker : BackgroundService
     {
         // Config zerada ou negativa derrubaria o host no PeriodicTimer
@@ -52,6 +52,8 @@ namespace FamilyVaultApi.Services.Service
                         if (!await processor.ProcessNextAsync(stoppingToken))
                             break;
                     }
+
+                    await scope.ServiceProvider.GetRequiredService<ChargeCategorySuggestionProcessor>().ProcessNextAsync(stoppingToken);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {

@@ -662,6 +662,45 @@ namespace FamilyVaultApi.IntegrationTests.Http
         }
 
         [Fact]
+        public async Task CreateExpenseCategory_ShouldSuggestItForOwnPendingChargesWithoutSuggestionOnly()
+        {
+            var (_, user) = await _api.UserClientAsync(0);
+            var (_, other) = await _api.UserClientAsync(1);
+            var marker = NewMarker();
+            var otherMarker = NewMarker();
+            Extractor.Returns(marker, Charge(marker, 61.9m, DueIn(9), null, null));
+            Extractor.Returns(otherMarker, Charge(otherMarker, 62.9m, DueIn(9), null, null));
+            var documentId = await UploadDocumentAsync(user, PdfBytes(marker));
+            var otherDocumentId = await UploadDocumentAsync(other, PdfBytes(otherMarker));
+            await ProcessAllAsync();
+
+            var created = await user.PostAsJsonAsync("/api/category",
+                new { description = $"Telefone {NewMarker()}", categoryPurposeId = ExpensePurposeId });
+            created.StatusCode.Should().Be(HttpStatusCode.Created);
+            var categoryId = (await created.ReadEnvelopeAsync<CategoryData>()).Data!.CategoryId;
+            Extractor.SuggestCategories = input => input.Charges.ToDictionary(c => c.ChargeId,
+                _ => input.ExpenseCategories.Any(c => c.Id == categoryId) ? categoryId : (int?)null);
+            try
+            {
+                using (var scope = _api.Factory.Services.CreateScope())
+                {
+                    var suggester = scope.ServiceProvider.GetRequiredService<ChargeCategorySuggestionProcessor>();
+                    var rounds = 0;
+                    while (await suggester.ProcessNextAsync(CancellationToken.None))
+                        (++rounds).Should().BeLessThan(100, because: "a marca sai depois de cada chamada");
+                }
+            }
+            finally
+            {
+                Extractor.SuggestCategories = null;
+            }
+
+            (await ListAsync(user)).Single(c => c.DocumentId == documentId).SuggestedCategoryId.Should().Be(categoryId);
+            (await ListAsync(other)).Single(c => c.DocumentId == otherDocumentId).SuggestedCategoryId.Should().BeNull();
+            Extractor.SuggestionCalls.Should().NotContain(call => call.Charges.Any(c => c.Description != null && c.Description.Contains(otherMarker)));
+        }
+
+        [Fact]
         public async Task Process_SameBarcodeInTwoUploads_ShouldCreateOnlyOneCharge()
         {
             var (_, user) = await _api.UserClientAsync(0);

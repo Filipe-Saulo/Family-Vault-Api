@@ -26,6 +26,7 @@ namespace FamilyVaultApi.Data.Configurations
             builder.Property(c => c.DueDate).HasColumnName("due_date");
             builder.Property(c => c.Barcode).HasColumnName("barcode").HasMaxLength(48);
             builder.Property(c => c.SuggestedCategoryId).HasColumnName("suggested_category_id");
+            builder.Property(c => c.NeedsCategorySuggestion).HasColumnName("needs_category_suggestion").IsRequired();
             builder.Property(c => c.PossibleDuplicateTransactionId).HasColumnName("possible_duplicate_transaction_id");
             builder.Property(c => c.PossibleDuplicateChargeId).HasColumnName("possible_duplicate_charge_id");
 
