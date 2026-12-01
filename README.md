@@ -4,6 +4,8 @@
 
 **Monolithic .NET 8 API** for managing users, accounts, categories, and transactions. It is the single owner of data and rules of **Family Vault**, serving two clients: the [web panel](https://github.com/Filipe-Saulo/Family-Vault-Web) (React, Administrator only) and the [mobile app](https://github.com/Filipe-Saulo/family-vault-app) (Expo).
 
+**Live:** [familyvault.filipesaulo.com.br](https://familyvault.filipesaulo.com.br) (web panel) — public read-only demo account: `demo@familyvault.filipesaulo.com.br` / `Demo@Vault2026` (also shown on the login screen). Runs on a free tier that sleeps when idle, so the first request may take a few seconds.
+
 ```mermaid
 flowchart LR
     App["App (Expo)"] -->|"/app/*"| API["API (.NET 8)"]
@@ -21,7 +23,7 @@ flowchart LR
 - Standard error **envelope** (`ApiResponse<T>` with `traceId`), also for 401, 403 and 429
 - **Rate limiting** on auth endpoints
 - Read-only **MCP server** at `/mcp`: an AI client (Claude Code, MCP Inspector) queries your own finances with a personal token that only works there
-- **613 unit tests** on the Service layer and **177 integration tests** (WebApplicationFactory + in-memory SQLite) through the real HTTP pipeline, run by CI on every push, with **88.9% line coverage**
+- **649 unit tests** on the Service layer and **210 integration tests** (WebApplicationFactory + in-memory SQLite) through the real HTTP pipeline, run by CI on every push, with **88.9% line coverage**
 
 ---
 
