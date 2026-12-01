@@ -8,7 +8,7 @@ namespace FamilyVaultApi.Data.Entities
         public string FirstName { get; set; }
         public string LastName { get; set; }        
         public string FullName { get; set; }
-        public int Age { get; set; }
+        public int? Age { get; set; }
         public DateTime RegisteredAt { get; set; }
         public DateTime? UpdatedAt { get; set; }
         public DateTime LastLogin { get; set; }

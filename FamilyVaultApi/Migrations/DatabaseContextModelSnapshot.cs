@@ -926,7 +926,7 @@ namespace FamilyVaultApi.Migrations
                     b.Property<int>("AccessFailedCount")
                         .HasColumnType("int");
 
-                    b.Property<int>("Age")
+                    b.Property<int?>("Age")
                         .HasColumnType("int")
                         .HasColumnName("age");
 

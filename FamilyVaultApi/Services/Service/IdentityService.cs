@@ -131,7 +131,8 @@ namespace FamilyVaultApi.Services.Service
                 FullName = $"{firstName} {lastName}".Trim(),
                 RegisteredAt = DateTime.UtcNow,
                 LastLogin = DateTime.UtcNow,
-                Age = 0
+                // O Google não informa a idade: fica vazia até o app pedir no primeiro login
+                Age = null
             };
 
             // Sem senha: a primeira é definida pelo "esqueci a senha" por e-mail

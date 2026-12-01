@@ -47,6 +47,7 @@ namespace FamilyVaultApi.IntegrationTests.Http
             user.Email.Should().Be("nova.pessoa@gmail.com");
             user.EmailConfirmed.Should().BeTrue();
             user.FirstName.Should().Be("Nova");
+            user.Age.Should().BeNull(); // o Google não informa: o app pede no primeiro login
             hasPassword.Should().BeFalse();
             roles.Should().BeEquivalentTo("User");
         }
