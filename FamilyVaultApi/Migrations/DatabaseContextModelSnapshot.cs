@@ -264,6 +264,16 @@ namespace FamilyVaultApi.Migrations
                         .HasColumnType("int")
                         .HasColumnName("suggested_category_id");
 
+                    b.Property<string>("SuggestedNewCategoryNameEn")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)")
+                        .HasColumnName("suggested_new_category_name_en");
+
+                    b.Property<string>("SuggestedNewCategoryNamePt")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)")
+                        .HasColumnName("suggested_new_category_name_pt");
+
                     b.Property<int?>("TransactionId")
                         .HasColumnType("int")
                         .HasColumnName("transaction_id");

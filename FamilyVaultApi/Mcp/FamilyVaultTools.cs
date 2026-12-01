@@ -135,6 +135,7 @@ namespace FamilyVaultApi.Mcp
                     c.Amount,
                     c.DueDate.HasValue ? DateOnly.FromDateTime(c.DueDate.Value) : null,
                     c.SuggestedCategoryId,
+                    Untrusted(c.SuggestedNewCategoryName, MaxIssuerLength),
                     c.PossibleDuplicateTransactionId,
                     c.PossibleDuplicateChargeId))
                 .ToList();
@@ -200,5 +201,5 @@ namespace FamilyVaultApi.Mcp
 
     public record CategoryResult(int CategoryId, string Description, string Type, bool IsGlobal);
 
-    public record PendingChargeResult(int ChargeId, string Source, string? Issuer, string? Description, decimal? Amount, DateOnly? DueDate, int? SuggestedCategoryId, int? PossibleDuplicateTransactionId, int? PossibleDuplicateChargeId);
+    public record PendingChargeResult(int ChargeId, string Source, string? Issuer, string? Description, decimal? Amount, DateOnly? DueDate, int? SuggestedCategoryId, string? SuggestedNewCategoryName, int? PossibleDuplicateTransactionId, int? PossibleDuplicateChargeId);
 }

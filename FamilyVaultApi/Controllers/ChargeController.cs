@@ -79,6 +79,21 @@ namespace FamilyVaultApi.Controllers
             return StatusCode(StatusCodes.Status201Created, ApiResponse<TransactionResponseDto>.Created(result));
         }
 
+        [HttpGet("{id:int}/duplicate-check")]
+        public async Task<ActionResult<ApiResponse<ChargeDuplicateCheckResponseDto>>> CheckDuplicate(int id)
+        {
+            var result = await _chargeService.CheckDuplicateAsync(id, User);
+            return Ok(ApiResponse<ChargeDuplicateCheckResponseDto>.Ok(result));
+        }
+
+        // Em vez de criar outra despesa, liga esta conta a uma despesa existente ou a outra conta pendente
+        [HttpPost("{id:int}/use-existing")]
+        public async Task<ActionResult<ApiResponse<TransactionResponseDto>>> UseExisting(int id, [FromBody] UseExistingChargeDto dto)
+        {
+            var result = await _chargeService.UseExistingAsync(id, dto, User);
+            return Ok(ApiResponse<TransactionResponseDto>.Ok(result));
+        }
+
         [HttpPost("{id:int}/dismiss")]
         public async Task<IActionResult> Dismiss(int id, [FromBody] DismissChargeDto? dto = null)
         {

@@ -12,7 +12,10 @@ namespace FamilyVaultApi.Models.Dto.Requests.Charge
         public decimal Amount { get; set; }
         [Required(ErrorMessageResourceType = typeof(Messages), ErrorMessageResourceName = nameof(Messages.DueDateRequired))]
         public DateTime? DueDate { get; set; }
+        // Exatamente um dos dois (conferido no serviço): uma categoria existente ou o nome de uma nova
         [Range(1, int.MaxValue, ErrorMessageResourceType = typeof(Messages), ErrorMessageResourceName = nameof(Messages.CategoryRequired))]
-        public int CategoryId { get; set; }
+        public int? CategoryId { get; set; }
+        [StringLength(255, ErrorMessageResourceType = typeof(Messages), ErrorMessageResourceName = nameof(Messages.DescriptionMax255))]
+        public string? NewCategoryName { get; set; }
     }
 }

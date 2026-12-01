@@ -11,6 +11,8 @@ namespace FamilyVaultApi.Models.Dto.Responses.Charge
         public DateTime? DueDate { get; set; }
         public string? Barcode { get; set; }
         public int? SuggestedCategoryId { get; set; }
+        // Categoria nova sugerida (sem SuggestedCategoryId), no idioma da requisição
+        public string? SuggestedNewCategoryName { get; set; }
         public int? PossibleDuplicateTransactionId { get; set; }
         public int? PossibleDuplicateChargeId { get; set; }
         public string Status { get; set; }

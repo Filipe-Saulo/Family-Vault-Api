@@ -300,9 +300,7 @@ namespace FamilyVaultApi.Services.Service
             var amount = ChargeValidator.ValidateAmount(result.Amount);
             var dueDate = ChargeValidator.ValidateDueDate(result.DueDate, document.ReceivedAt);
 
-            int? suggestedCategoryId = result.SuggestedCategoryId.HasValue && categories.Any(c => c.Id == result.SuggestedCategoryId.Value)
-                ? result.SuggestedCategoryId
-                : null;
+            var suggestion = ChargeSuggestionResolver.Resolve(result.SuggestedCategoryId, result.NewCategoryNamePt, result.NewCategoryNameEn, categories);
 
             int? possibleDuplicateId = null;
             if (amount.HasValue && dueDate.HasValue)
@@ -321,7 +319,9 @@ namespace FamilyVaultApi.Services.Service
                 Amount = amount,
                 DueDate = dueDate,
                 Barcode = barcode,
-                SuggestedCategoryId = suggestedCategoryId,
+                SuggestedCategoryId = suggestion?.CategoryId,
+                SuggestedNewCategoryNamePt = suggestion?.NewNamePt,
+                SuggestedNewCategoryNameEn = suggestion?.NewNameEn,
                 PossibleDuplicateTransactionId = possibleDuplicateId,
                 PossibleDuplicateChargeId = possibleDuplicateChargeId,
                 Status = ChargeStatus.PendingReview,

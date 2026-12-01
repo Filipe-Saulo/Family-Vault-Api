@@ -616,4 +616,16 @@
   <data name="PhoneNumberInvalid" xml:space="preserve">
     <value>Número de telefone inválido.</value>
   </data>
+  <data name="CategoryIdOrNewNameRequired" xml:space="preserve">
+    <value>Informe a categoria ou o nome de uma nova categoria (só um dos dois, até 255 caracteres).</value>
+  </data>
+  <data name="UseExistingTargetRequired" xml:space="preserve">
+    <value>Informe a despesa ou a outra conta (só um dos dois).</value>
+  </data>
+  <data name="ChargeNotUsableAsExisting" xml:space="preserve">
+    <value>A outra conta não tem descrição, valor, vencimento ou categoria sugerida para ser confirmada.</value>
+  </data>
+  <data name="CannotUseSameCharge" xml:space="preserve">
+    <value>A outra conta deve ser diferente desta.</value>
+  </data>
 </root>

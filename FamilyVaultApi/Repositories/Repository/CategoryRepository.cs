@@ -143,15 +143,28 @@ namespace FamilyVaultApi.Repositories.Repository
             var category = await _context.Categories
                 .AsNoTracking()
                 .Where(c => c.CategoryId == categoryId)
-                .Select(c => new { c.UserId, PurposeCode = c.Purpose.Code })
+                .Select(c => new { c.UserId, c.Description, PurposeCode = c.Purpose.Code })
                 .FirstOrDefaultAsync();
             if (category == null || category.PurposeCode != "expense")
                 return;
 
             var ownerUserId = category.UserId;
+
+            // Conta que sugeria este mesmo nome como categoria nova passa a sugerir o id, sem IA
+            var nameLower = category.Description.Trim().ToLower();
             await _context.Charges
-                .Where(c => c.Status == ChargeStatus.PendingReview && c.SuggestedCategoryId == null && !c.NeedsCategorySuggestion
-                    && (ownerUserId == null || c.UserId == ownerUserId))
+                .Where(c => c.Status == ChargeStatus.PendingReview && c.SuggestedCategoryId == null
+                    && (ownerUserId == null || c.UserId == ownerUserId)
+                    && ((c.SuggestedNewCategoryNamePt != null && c.SuggestedNewCategoryNamePt.Trim().ToLower() == nameLower)
+                        || (c.SuggestedNewCategoryNameEn != null && c.SuggestedNewCategoryNameEn.Trim().ToLower() == nameLower)))
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(c => c.SuggestedCategoryId, (int?)categoryId)
+                    .SetProperty(c => c.SuggestedNewCategoryNamePt, (string?)null)
+                    .SetProperty(c => c.SuggestedNewCategoryNameEn, (string?)null));
+
+            await _context.Charges
+                .Where(c => c.Status == ChargeStatus.PendingReview && c.SuggestedCategoryId == null && c.SuggestedNewCategoryNamePt == null
+                    && !c.NeedsCategorySuggestion && (ownerUserId == null || c.UserId == ownerUserId))
                 .ExecuteUpdateAsync(s => s.SetProperty(c => c.NeedsCategorySuggestion, true));
         }
 

@@ -7,8 +7,8 @@ namespace FamilyVaultApi.Services.IService
     {
         Task<ChargeExtractionResult> ExtractAsync(ChargeExtractionInput input, CancellationToken cancellationToken);
 
-        // Sugere a categoria de contas já lidas, só pelo texto delas. Devolve chargeId -> categoryId (null = nenhuma serve);
-        // quem valida os ids é o ChargeCategorySuggestionProcessor.
-        Task<IReadOnlyDictionary<int, int?>> SuggestCategoriesAsync(ChargeCategorySuggestionInput input, CancellationToken cancellationToken);
+        // Sugere a categoria de contas já lidas, só pelo texto delas. Devolve chargeId -> id da categoria OU nome novo
+        // (português e inglês); quem valida é o ChargeCategorySuggestionProcessor.
+        Task<IReadOnlyDictionary<int, ChargeCategorySuggestion>> SuggestCategoriesAsync(ChargeCategorySuggestionInput input, CancellationToken cancellationToken);
     }
 }
