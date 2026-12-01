@@ -12,9 +12,11 @@ using FamilyVaultApi.Repositories.IRepository;
 using FamilyVaultApi.Repositories.Repository;
 using FamilyVaultApi.Services.IService;
 using FamilyVaultApi.Services.Service;
+using FamilyVaultApi.Resources;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Localization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -22,6 +24,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using Serilog;
+using System.Globalization;
 using System.Security.Claims;
 using System.Text;
 using System.Threading.RateLimiting;
@@ -135,7 +138,7 @@ builder.Services.AddIdentity<User, IdentityRole>(options =>
     options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
     options.Lockout.AllowedForNewUsers = true;
 })
-.AddErrorDescriber<PortugueseIdentityErrorDescriber>()
+.AddErrorDescriber<LocalizedIdentityErrorDescriber>()
 .AddEntityFrameworkStores<DatabaseContext>()
 .AddDefaultTokenProviders();
 
@@ -274,10 +277,10 @@ builder.Services.AddAuthentication(options =>
             OnChallenge = context =>
             {
                 context.HandleResponse();
-                return ApiResponseWriter.WriteAsync(context.HttpContext, StatusCodes.Status401Unauthorized, "Acesso negado.");
+                return ApiResponseWriter.WriteAsync(context.HttpContext, StatusCodes.Status401Unauthorized, Messages.AccessDenied);
             },
             OnForbidden = context =>
-                ApiResponseWriter.WriteAsync(context.HttpContext, StatusCodes.Status403Forbidden, "Você não tem permissão para acessar este recurso.")
+                ApiResponseWriter.WriteAsync(context.HttpContext, StatusCodes.Status403Forbidden, Messages.ForbiddenResource)
         };
     })
     // Token pessoal do MCP: só a policy do /mcp usa este esquema
@@ -309,8 +312,8 @@ builder.Services.AddControllers()
                 .Where(kvp => kvp.Key.StartsWith('$'))
                 .Select(kvp => kvp.Key.TrimStart('$', '.'))
                 .Select(field => field.Length == 0
-                    ? "Corpo da requisição inválido."
-                    : $"Valor inválido para o campo '{field}'.")
+                    ? Messages.InvalidRequestBody
+                    : Messages.InvalidFieldValue(field))
                 .ToList();
 
             var errors = jsonErrors.Count > 0
@@ -364,6 +367,22 @@ await app.SeedDemoAsync();
 // Antes do limite por IP e do redirecionamento https, que dependem do IP e do esquema reais
 if (forwardedHeadersEnabled)
     app.UseForwardedHeaders();
+
+// Idioma da resposta pelo Accept-Language (só ele: sem query string nem cookie). pt-BR é o padrão; en-US, en-GB e
+// qualquer en-* caem em "en" pelo fallback para a cultura pai. Fica antes do rate limit e do tratamento de exceções,
+// para que todo texto (inclusive o 429 e os erros) saia no idioma certo. Cultura de formatação = a de texto: nada na API
+// lê nem grava número ou data pela cultura corrente (JSON, banco e IA usam a cultura invariante).
+var supportedCultures = new[] { new CultureInfo("pt-BR"), new CultureInfo("en") };
+app.UseRequestLocalization(new RequestLocalizationOptions
+{
+    DefaultRequestCulture = new RequestCulture("pt-BR"),
+    SupportedCultures = supportedCultures,
+    SupportedUICultures = supportedCultures,
+    FallBackToParentCultures = true,
+    FallBackToParentUICultures = true,
+    ApplyCurrentCultureToResponseHeaders = true,
+    RequestCultureProviders = new List<IRequestCultureProvider> { new AcceptLanguageHeaderRequestCultureProvider() }
+});
 
 app.UseMiddleware<ApiIpRateLimitMiddleware>();
 

@@ -6,6 +6,7 @@ using FamilyVaultApi.Models.Internal;
 using FamilyVaultApi.Models.Internal.Enums;
 using FamilyVaultApi.Repositories.IRepository;
 using FamilyVaultApi.Services.IService;
+using FamilyVaultApi.Resources;
 using System.Security;
 using System.Security.Claims;
 
@@ -37,11 +38,11 @@ namespace FamilyVaultApi.Services.Service
             }
             else if (string.IsNullOrEmpty(dto.UserId))
             {
-                throw new BadRequestException("Informe o UserId da transação.");
+                throw new BadRequestException(Messages.ProvideTransactionUserId);
             }
             else if (!await _repository.UserExistsAsync(dto.UserId))
             {
-                throw new NotFoundException("Usuário", dto.UserId);
+                throw new NotFoundException(Messages.EntityUser, dto.UserId);
             }
 
             await EnsureCategoryAllowsTransactionTypeAsync(dto.CategoryId, dto.TransactionTypeId);
@@ -68,7 +69,7 @@ namespace FamilyVaultApi.Services.Service
             {
                 var callerId = userClaims.FindFirst("uid")?.Value;
                 if (string.IsNullOrEmpty(callerId))
-                    throw new SecurityException("Você não tem permissão para listar transações.");
+                    throw new SecurityException(Messages.NoPermissionListTransactions);
 
                 query.UserId = callerId;
             }
@@ -86,7 +87,7 @@ namespace FamilyVaultApi.Services.Service
 
             var ownerUserId = await _repository.GetOwnerUserIdAsync(id);
             if (ownerUserId == null)
-                throw new NotFoundException("Transação", id);
+                throw new NotFoundException(Messages.EntityTransaction, id);
 
             await EnsureCategoryAvailableToUserAsync(dto.CategoryId, ownerUserId);
 
@@ -109,32 +110,32 @@ namespace FamilyVaultApi.Services.Service
 
             var ownerUserId = await _repository.GetOwnerUserIdAsync(transactionId);
             if (ownerUserId == null)
-                throw new NotFoundException("Transação", transactionId);
+                throw new NotFoundException(Messages.EntityTransaction, transactionId);
 
             var callerId = userClaims.FindFirst("uid")?.Value;
             if (callerId != ownerUserId)
-                throw new SecurityException("Você não tem permissão para alterar esta transação.");
+                throw new SecurityException(Messages.NoPermissionEditTransaction);
         }
 
         // A categoria tem de ser global ou do usuário dono da transação
         private async Task EnsureCategoryAvailableToUserAsync(int categoryId, string? ownerUserId)
         {
             if (string.IsNullOrEmpty(ownerUserId) || !await _categoryRepository.IsAvailableToUserAsync(categoryId, ownerUserId))
-                throw new BadRequestException("Categoria não disponível para este usuário.");
+                throw new BadRequestException(Messages.CategoryNotAvailable);
         }
 
         private async Task EnsureCategoryAllowsTransactionTypeAsync(int categoryId, int transactionTypeId)
         {
             var purpose = await _categoryRepository.GetPurposeCodeAsync(categoryId);
             if (purpose == null)
-                throw new NotFoundException("Categoria", categoryId);
+                throw new NotFoundException(Messages.EntityCategory, categoryId);
 
             var type = await _transactionTypeRepository.GetCodeAsync(transactionTypeId);
             if (type == null)
-                throw new NotFoundException("Tipo de transação", transactionTypeId);
+                throw new NotFoundException(Messages.EntityTransactionType, transactionTypeId);
 
             if (purpose.Value.ToString() != type.Value.ToString())
-                throw new BadRequestException("O tipo de transação selecionado não é compatível com o propósito da categoria.");
+                throw new BadRequestException(Messages.TransactionTypePurposeMismatch);
         }
     }
 }

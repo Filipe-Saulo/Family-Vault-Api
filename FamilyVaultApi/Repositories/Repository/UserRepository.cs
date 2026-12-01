@@ -9,6 +9,7 @@ using FamilyVaultApi.Models.Dto.Responses.User;
 using FamilyVaultApi.Models.Internal;
 using FamilyVaultApi.Models.Internal.Enums;
 using FamilyVaultApi.Repositories.IRepository;
+using FamilyVaultApi.Resources;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
@@ -87,7 +88,7 @@ namespace FamilyVaultApi.Repositories.Repository
                 .FirstOrDefaultAsync();
 
             if (user == null)
-                throw new NotFoundException("Usuário", userId);
+                throw new NotFoundException(Messages.EntityUser, userId);
 
             await FillRolesAsync(new[] { user });
 
@@ -98,7 +99,7 @@ namespace FamilyVaultApi.Repositories.Repository
         {
             var entity = await _context.Users.FindAsync(userId);
             if (entity == null)
-                throw new NotFoundException("Usuário", userId);
+                throw new NotFoundException(Messages.EntityUser, userId);
 
             entity.FirstName = dto.FirstName;
             entity.LastName = dto.LastName;
@@ -171,7 +172,7 @@ namespace FamilyVaultApi.Repositories.Repository
         {
             var entity = await _context.Users.FindAsync(userId);
             if (entity == null)
-                throw new KeyNotFoundException("Usuário não encontrado.");
+                throw new KeyNotFoundException(Messages.UserNotFound);
 
             // Ordem explícita: fk_transactions_category é Restrict e as outras duas FKs são Cascade a partir do usuário.
             // EnableRetryOnFailure exige que a transação manual rode dentro da execution strategy.
@@ -222,7 +223,7 @@ namespace FamilyVaultApi.Repositories.Repository
         {
             var user = await _userManager.FindByIdAsync(userId);
             if (user == null)
-                throw new NotFoundException("Usuário", userId);
+                throw new NotFoundException(Messages.EntityUser, userId);
 
             return await _userManager.IsInRoleAsync(user, "Administrator");
         }
@@ -236,7 +237,7 @@ namespace FamilyVaultApi.Repositories.Repository
         {
             var user = await _userManager.FindByIdAsync(userId);
             if (user == null)
-                throw new NotFoundException("Usuário", userId);
+                throw new NotFoundException(Messages.EntityUser, userId);
 
             var claims = await _userManager.GetClaimsAsync(user);
 
@@ -250,13 +251,13 @@ namespace FamilyVaultApi.Repositories.Repository
         {
             var user = await _userManager.FindByIdAsync(userId);
             if (user == null)
-                throw new NotFoundException("Usuário", userId);
+                throw new NotFoundException(Messages.EntityUser, userId);
 
             var existingClaims = await _userManager.GetClaimsAsync(user);
             var permissionValue = permission.ToString();
 
             if (existingClaims.Any(c => c.Type == AppClaimTypes.Permission && c.Value == permissionValue))
-                throw new BadRequestException($"O usuário já possui a permissão '{permissionValue}'.");
+                throw new BadRequestException(Messages.UserAlreadyHasPermission(permissionValue));
 
             await _userManager.AddClaimAsync(user, new Claim(AppClaimTypes.Permission, permissionValue));
         }
@@ -265,14 +266,14 @@ namespace FamilyVaultApi.Repositories.Repository
         {
             var user = await _userManager.FindByIdAsync(userId);
             if (user == null)
-                throw new NotFoundException("Usuário", userId);
+                throw new NotFoundException(Messages.EntityUser, userId);
 
             var permissionValue = permission.ToString();
             var existingClaims = await _userManager.GetClaimsAsync(user);
             var claim = existingClaims.FirstOrDefault(c => c.Type == AppClaimTypes.Permission && c.Value == permissionValue);
 
             if (claim == null)
-                throw new NotFoundException("Permissão", permissionValue);
+                throw new NotFoundException(Messages.EntityPermission, permissionValue);
 
             await _userManager.RemoveClaimAsync(user, claim);
         }

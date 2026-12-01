@@ -8,6 +8,7 @@ using FamilyVaultApi.Models.Dto.Responses.Category;
 using FamilyVaultApi.Models.Internal;
 using FamilyVaultApi.Models.Internal.Enums;
 using FamilyVaultApi.Repositories.IRepository;
+using FamilyVaultApi.Resources;
 using Microsoft.EntityFrameworkCore;
 
 namespace FamilyVaultApi.Repositories.Repository
@@ -32,7 +33,7 @@ namespace FamilyVaultApi.Repositories.Repository
 
 
             if (!purposeExists)
-                throw new NotFoundException("Finalidade", dto.CategoryPurposeId);
+                throw new NotFoundException(Messages.EntityPurpose, dto.CategoryPurposeId);
 
 
             var entity = _mapper.Map<Category>(dto);
@@ -97,13 +98,13 @@ namespace FamilyVaultApi.Repositories.Repository
         {
             var entity = await _context.Categories.FindAsync(id);
             if (entity == null)
-                throw new NotFoundException("Categoria", id);
+                throw new NotFoundException(Messages.EntityCategory, id);
 
             var purposeExists = await _context.CategoryPurposes
                 .AnyAsync(x => x.CategoryPurposeId == dto.CategoryPurposeId);
 
             if (!purposeExists)
-                throw new NotFoundException("Finalidade", dto.CategoryPurposeId);
+                throw new NotFoundException(Messages.EntityPurpose, dto.CategoryPurposeId);
 
             entity.Description = dto.Description;
             entity.CategoryPurposeId = dto.CategoryPurposeId;
@@ -117,7 +118,7 @@ namespace FamilyVaultApi.Repositories.Repository
         {
             var entity = await _context.Categories.FindAsync(id);
             if (entity == null)
-                throw new NotFoundException("Categoria", id);
+                throw new NotFoundException(Messages.EntityCategory, id);
 
 
             // fk_charges_suggested_category não tem SET NULL no banco (SQL Server): zera a sugestão antes, na mesma transação

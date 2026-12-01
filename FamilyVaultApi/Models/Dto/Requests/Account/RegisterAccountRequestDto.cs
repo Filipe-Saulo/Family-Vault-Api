@@ -1,4 +1,5 @@
 using FamilyVaultApi.Common.Validators.DtoValidators;
+using FamilyVaultApi.Resources;
 using System.ComponentModel.DataAnnotations;
 
 namespace FamilyVaultApi.Models.Dto.Requests.Account
@@ -9,24 +10,24 @@ namespace FamilyVaultApi.Models.Dto.Requests.Account
     {
         [PhoneValidatorCustom]
         public string? PhoneNumber { get; init; }
-        [StringLength(254, ErrorMessage = "E-mail inválido.")]
+        [StringLength(254, ErrorMessageResourceType = typeof(Messages), ErrorMessageResourceName = nameof(Messages.InvalidEmail))]
         public string? Email { get; init; }
-        [Required(ErrorMessage = "Código é obrigatório.")]
-        [StringLength(10, ErrorMessage = "Código inválido.")]
+        [Required(ErrorMessageResourceType = typeof(Messages), ErrorMessageResourceName = nameof(Messages.CodeRequired))]
+        [StringLength(10, ErrorMessageResourceType = typeof(Messages), ErrorMessageResourceName = nameof(Messages.CodeInvalid))]
         public string Code { get; init; }
-        [Required(ErrorMessage = "Password é obrigatório.")]
+        [Required(ErrorMessageResourceType = typeof(Messages), ErrorMessageResourceName = nameof(Messages.PasswordFieldRequired))]
         public string Password { get; init; }
-        [StringLength(30, ErrorMessage = "O Primeiro nome deve ter no máximo 30 caracteres.")]
-        [Required(ErrorMessage = "O primeiro nome é obrigatório.")]
+        [StringLength(30, ErrorMessageResourceType = typeof(Messages), ErrorMessageResourceName = nameof(Messages.FirstNameMax30))]
+        [Required(ErrorMessageResourceType = typeof(Messages), ErrorMessageResourceName = nameof(Messages.FirstNameRequired))]
         public string FirstName { get; init; }
-        [StringLength(70, ErrorMessage = "O Sobrenome deve ter no máximo 70 caracteres.")]
-        [Required(ErrorMessage = "O Sobrenome é obrigatório.")]
+        [StringLength(70, ErrorMessageResourceType = typeof(Messages), ErrorMessageResourceName = nameof(Messages.LastNameMax70))]
+        [Required(ErrorMessageResourceType = typeof(Messages), ErrorMessageResourceName = nameof(Messages.LastNameRequired))]
         public string LastName { get; init; }
-        [Required(ErrorMessage = "Confirmação de senha é obrigatória")]
+        [Required(ErrorMessageResourceType = typeof(Messages), ErrorMessageResourceName = nameof(Messages.PasswordConfirmationRequiredNoPeriod))]
         public string PasswordConfirm { get; init; }
 
-        [Required(ErrorMessage = "A Idade é obrigatória")]
-        [Range(0, 150, ErrorMessage = "A Idade deve estar entre 0 e 150.")]
+        [Required(ErrorMessageResourceType = typeof(Messages), ErrorMessageResourceName = nameof(Messages.AgeRequired))]
+        [Range(0, 150, ErrorMessageResourceType = typeof(Messages), ErrorMessageResourceName = nameof(Messages.AgeRange))]
         public int Age { get; init; }
     }
 }

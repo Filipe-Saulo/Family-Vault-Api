@@ -1,13 +1,14 @@
+using FamilyVaultApi.Resources;
 using System.ComponentModel.DataAnnotations;
 
 namespace FamilyVaultApi.Models.Dto.Requests.Category
 {
     public class UpdateCategoryDto
     {
-        [Required(ErrorMessage = "A descrição é obrigatória.")]
-        [StringLength(255, ErrorMessage = "A descrição deve ter no máximo 255 caracteres.")]
+        [Required(ErrorMessageResourceType = typeof(Messages), ErrorMessageResourceName = nameof(Messages.DescriptionRequired))]
+        [StringLength(255, ErrorMessageResourceType = typeof(Messages), ErrorMessageResourceName = nameof(Messages.DescriptionMax255))]
         public string Description { get; set; }
-        [Range(1, int.MaxValue, ErrorMessage = "A finalidade da categoria é obrigatória.")]
+        [Range(1, int.MaxValue, ErrorMessageResourceType = typeof(Messages), ErrorMessageResourceName = nameof(Messages.CategoryPurposeRequired))]
         public int CategoryPurposeId { get; set; }
     }
 }

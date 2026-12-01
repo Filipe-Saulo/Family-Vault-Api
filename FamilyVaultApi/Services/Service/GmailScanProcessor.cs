@@ -1,3 +1,4 @@
+using FamilyVaultApi.Common;
 using FamilyVaultApi.Data.Entities;
 using FamilyVaultApi.Models.Internal;
 using FamilyVaultApi.Models.Internal.Enums;
@@ -147,7 +148,7 @@ namespace FamilyVaultApi.Services.Service
                 ReceivedAt = message.ReceivedAt,
                 // PDF grande demais nem é baixado: aparece em /api/charge/failures
                 Status = oversize ? InboundDocumentStatus.Failed : InboundDocumentStatus.Pending,
-                FailureReason = oversize ? $"O PDF excede o tamanho máximo de {_chargeOptions.MaxUploadBytes / (1024 * 1024)} MB." : null,
+                FailureReason = oversize ? FailureReasons.PdfTooLarge(_chargeOptions.MaxUploadBytes / (1024 * 1024)) : null,
                 ContentType = "application/pdf",
                 GmailScanId = scan.GmailScanId,
                 CreatedAt = now

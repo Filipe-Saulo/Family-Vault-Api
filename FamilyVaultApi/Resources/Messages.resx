@@ -1,0 +1,619 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="RequestSucceeded" xml:space="preserve">
+    <value>Requisição bem-sucedida.</value>
+  </data>
+  <data name="ResourceCreated" xml:space="preserve">
+    <value>Recurso criado com sucesso.</value>
+  </data>
+  <data name="RequestAccepted" xml:space="preserve">
+    <value>Requisição aceita para processamento.</value>
+  </data>
+  <data name="RequestSucceededNoContent" xml:space="preserve">
+    <value>Requisição bem-sucedida, mas sem conteúdo de retorno.</value>
+  </data>
+  <data name="InvalidRequest" xml:space="preserve">
+    <value>Requisição inválida.</value>
+  </data>
+  <data name="ResourceNotFound" xml:space="preserve">
+    <value>Recurso não encontrado.</value>
+  </data>
+  <data name="InternalServerError" xml:space="preserve">
+    <value>Erro interno do servidor.</value>
+  </data>
+  <data name="DefaultResponse" xml:space="preserve">
+    <value>Resposta padrão.</value>
+  </data>
+  <data name="NullBody" xml:space="preserve">
+    <value>O corpo da requisição não pode ser nulo.</value>
+  </data>
+  <data name="RecordNotFound" xml:space="preserve">
+    <value>Registro não encontrado: {0} (id {1}).</value>
+  </data>
+  <data name="AccessDenied" xml:space="preserve">
+    <value>Acesso negado.</value>
+  </data>
+  <data name="ForbiddenResource" xml:space="preserve">
+    <value>Você não tem permissão para acessar este recurso.</value>
+  </data>
+  <data name="InvalidRequestBody" xml:space="preserve">
+    <value>Corpo da requisição inválido.</value>
+  </data>
+  <data name="InvalidFieldValue" xml:space="preserve">
+    <value>Valor inválido para o campo '{0}'.</value>
+  </data>
+  <data name="RequestTooLarge" xml:space="preserve">
+    <value>A requisição excede o tamanho máximo permitido.</value>
+  </data>
+  <data name="RelatedRecordsConflict" xml:space="preserve">
+    <value>Operação conflita com registros relacionados.</value>
+  </data>
+  <data name="TooManyRequests" xml:space="preserve">
+    <value>Muitas requisições. Tente novamente em {0} segundos.</value>
+  </data>
+  <data name="DemoReadOnly" xml:space="preserve">
+    <value>Conta demo é somente leitura.</value>
+  </data>
+  <data name="EntityCategory" xml:space="preserve">
+    <value>Categoria</value>
+  </data>
+  <data name="EntityTransaction" xml:space="preserve">
+    <value>Transação</value>
+  </data>
+  <data name="EntityUser" xml:space="preserve">
+    <value>Usuário</value>
+  </data>
+  <data name="EntityPurpose" xml:space="preserve">
+    <value>Finalidade</value>
+  </data>
+  <data name="EntityTransactionType" xml:space="preserve">
+    <value>Tipo de transação</value>
+  </data>
+  <data name="EntityCharge" xml:space="preserve">
+    <value>Conta</value>
+  </data>
+  <data name="EntityDocument" xml:space="preserve">
+    <value>Documento</value>
+  </data>
+  <data name="EntityScan" xml:space="preserve">
+    <value>Verificação</value>
+  </data>
+  <data name="EntityIgnoredSender" xml:space="preserve">
+    <value>Remetente ignorado</value>
+  </data>
+  <data name="EntityMcpToken" xml:space="preserve">
+    <value>Token MCP</value>
+  </data>
+  <data name="EntityPermission" xml:space="preserve">
+    <value>Permissão</value>
+  </data>
+  <data name="RegistrationCodeAccepted" xml:space="preserve">
+    <value>Se o telefone ou e-mail puder ser cadastrado, enviaremos um código.</value>
+  </data>
+  <data name="UserRegistered" xml:space="preserve">
+    <value>Usuário registrado com sucesso.</value>
+  </data>
+  <data name="LoginSucceeded" xml:space="preserve">
+    <value>Login realizado com sucesso.</value>
+  </data>
+  <data name="LogoutSucceeded" xml:space="preserve">
+    <value>Logout realizado com sucesso.</value>
+  </data>
+  <data name="RefreshTokenNotFound" xml:space="preserve">
+    <value>Refresh Token não encontrado.</value>
+  </data>
+  <data name="InvalidToken" xml:space="preserve">
+    <value>Token inválido.</value>
+  </data>
+  <data name="FileTooLarge" xml:space="preserve">
+    <value>O arquivo excede o tamanho máximo de {0} MB.</value>
+  </data>
+  <data name="ResetCodeAccepted" xml:space="preserve">
+    <value>Se o telefone ou e-mail estiver cadastrado, enviaremos um código.</value>
+  </data>
+  <data name="PasswordChanged" xml:space="preserve">
+    <value>Senha alterada com sucesso.</value>
+  </data>
+  <data name="PasswordChangedSignInAgain" xml:space="preserve">
+    <value>Senha alterada com sucesso. Faça login novamente.</value>
+  </data>
+  <data name="TransactionUpdated" xml:space="preserve">
+    <value>Transação atualizada</value>
+  </data>
+  <data name="TransactionRemoved" xml:space="preserve">
+    <value>Transação removida</value>
+  </data>
+  <data name="CategoryUpdated" xml:space="preserve">
+    <value>Categoria atualizada</value>
+  </data>
+  <data name="CategoryRemoved" xml:space="preserve">
+    <value>Categoria removida</value>
+  </data>
+  <data name="CategoryPurposeUpdated" xml:space="preserve">
+    <value>CategoryPurpose atualizado</value>
+  </data>
+  <data name="TransactionTypeUpdated" xml:space="preserve">
+    <value>TransactionType atualizado</value>
+  </data>
+  <data name="UserUpdated" xml:space="preserve">
+    <value>Usuário atualizado com sucesso</value>
+  </data>
+  <data name="UserDeleted" xml:space="preserve">
+    <value>Usuário excluído com sucesso</value>
+  </data>
+  <data name="RoleChanged" xml:space="preserve">
+    <value>Papel alterado com sucesso</value>
+  </data>
+  <data name="UserPasswordChanged" xml:space="preserve">
+    <value>Senha do usuário alterada com sucesso</value>
+  </data>
+  <data name="PermissionGranted" xml:space="preserve">
+    <value>Permissão concedida</value>
+  </data>
+  <data name="PermissionRevoked" xml:space="preserve">
+    <value>Permissão revogada</value>
+  </data>
+  <data name="ProvideOnePhoneOrEmail" xml:space="preserve">
+    <value>Informe o telefone ou o e-mail, só um dos dois.</value>
+  </data>
+  <data name="ProvideOnlyPhoneOrOnlyEmail" xml:space="preserve">
+    <value>Informe só o telefone ou só o e-mail.</value>
+  </data>
+  <data name="ProvidePhoneOrEmail" xml:space="preserve">
+    <value>Informe o telefone ou o e-mail.</value>
+  </data>
+  <data name="PasswordsDoNotMatch" xml:space="preserve">
+    <value>As senhas não conferem.</value>
+  </data>
+  <data name="InvalidOrExpiredCode" xml:space="preserve">
+    <value>Código inválido ou expirado.</value>
+  </data>
+  <data name="EmailAlreadyRegistered" xml:space="preserve">
+    <value>E-mail já cadastrado.</value>
+  </data>
+  <data name="PhoneAlreadyRegistered" xml:space="preserve">
+    <value>Número já cadastrado.</value>
+  </data>
+  <data name="InvalidEmail" xml:space="preserve">
+    <value>E-mail inválido.</value>
+  </data>
+  <data name="InvalidPhone" xml:space="preserve">
+    <value>Telefone inválido.</value>
+  </data>
+  <data name="UserNotProvided" xml:space="preserve">
+    <value>Usuário não preenchido.</value>
+  </data>
+  <data name="PhoneAndEmailProvided" xml:space="preserve">
+    <value>Telefone e E-mail estão preenchidos.</value>
+  </data>
+  <data name="InvalidCredentials" xml:space="preserve">
+    <value>Usuário ou senha inválidos.</value>
+  </data>
+  <data name="UserWithoutValidRole" xml:space="preserve">
+    <value>Usuário sem role válida.</value>
+  </data>
+  <data name="ProvideGoogleIdToken" xml:space="preserve">
+    <value>Informe o idToken do Google.</value>
+  </data>
+  <data name="GoogleLoginNotConfigured" xml:space="preserve">
+    <value>Login com Google não configurado.</value>
+  </data>
+  <data name="InvalidGoogleLogin" xml:space="preserve">
+    <value>Login com Google inválido.</value>
+  </data>
+  <data name="AdminSignsInWithEmail" xml:space="preserve">
+    <value>Administrador entra com e-mail e senha.</value>
+  </data>
+  <data name="TokenWithoutUserId" xml:space="preserve">
+    <value>Token sem identificador de usuário</value>
+  </data>
+  <data name="UserNotFoundOrUnauthorized" xml:space="preserve">
+    <value>Usuário não encontrado ou não autorizado.</value>
+  </data>
+  <data name="InvalidOrExpiredRefreshToken" xml:space="preserve">
+    <value>Refresh token inválido ou expirado.</value>
+  </data>
+  <data name="EmailInMultipleAccounts" xml:space="preserve">
+    <value>Este e-mail está em mais de uma conta. Entre com telefone ou e-mail e senha.</value>
+  </data>
+  <data name="PasswordConfirmationMismatch" xml:space="preserve">
+    <value>A senha e a confirmação de senha não coincidem.</value>
+  </data>
+  <data name="CurrentPasswordIncorrect" xml:space="preserve">
+    <value>Senha atual incorreta.</value>
+  </data>
+  <data name="AccountHasNoPassword" xml:space="preserve">
+    <value>Esta conta ainda não tem senha. Use "Esqueci a senha" para criar uma.</value>
+  </data>
+  <data name="AdminEmailOnly" xml:space="preserve">
+    <value>Administrador é cadastrado só com e-mail.</value>
+  </data>
+  <data name="EmailRequiredForAdmin" xml:space="preserve">
+    <value>O e-mail é obrigatório para Administrator.</value>
+  </data>
+  <data name="PhoneRequiredForUser" xml:space="preserve">
+    <value>O telefone é obrigatório para User.</value>
+  </data>
+  <data name="RoleMustBeAdministratorOrUser" xml:space="preserve">
+    <value>O papel deve ser Administrator ou User.</value>
+  </data>
+  <data name="UserNotAuthenticated" xml:space="preserve">
+    <value>Usuário não autenticado.</value>
+  </data>
+  <data name="CannotDeleteLastAdmin" xml:space="preserve">
+    <value>Não é possível excluir o último administrador.</value>
+  </data>
+  <data name="CannotChangeOwnRole" xml:space="preserve">
+    <value>Você não pode alterar o próprio papel.</value>
+  </data>
+  <data name="CannotDemoteLastAdmin" xml:space="preserve">
+    <value>Não é possível rebaixar o último administrador.</value>
+  </data>
+  <data name="InvalidPermission" xml:space="preserve">
+    <value>Permissão inválida.</value>
+  </data>
+  <data name="UserNotFound" xml:space="preserve">
+    <value>Usuário não encontrado.</value>
+  </data>
+  <data name="UserAlreadyHasPermission" xml:space="preserve">
+    <value>O usuário já possui a permissão '{0}'.</value>
+  </data>
+  <data name="CannotChangePurposeInUse" xml:space="preserve">
+    <value>Não é possível trocar a finalidade de uma categoria em uso.</value>
+  </data>
+  <data name="CategoryInUse" xml:space="preserve">
+    <value>Categoria em uso por {0} transação(ões).</value>
+  </data>
+  <data name="NoPermissionCategories" xml:space="preserve">
+    <value>Você não tem permissão para acessar categorias.</value>
+  </data>
+  <data name="CategoryAlreadyExists" xml:space="preserve">
+    <value>Já existe uma categoria chamada "{0}".</value>
+  </data>
+  <data name="NoPermissionEditCategory" xml:space="preserve">
+    <value>Você não tem permissão para alterar esta categoria.</value>
+  </data>
+  <data name="ProvideTransactionUserId" xml:space="preserve">
+    <value>Informe o UserId da transação.</value>
+  </data>
+  <data name="NoPermissionListTransactions" xml:space="preserve">
+    <value>Você não tem permissão para listar transações.</value>
+  </data>
+  <data name="NoPermissionEditTransaction" xml:space="preserve">
+    <value>Você não tem permissão para alterar esta transação.</value>
+  </data>
+  <data name="CategoryNotAvailable" xml:space="preserve">
+    <value>Categoria não disponível para este usuário.</value>
+  </data>
+  <data name="TransactionTypePurposeMismatch" xml:space="preserve">
+    <value>O tipo de transação selecionado não é compatível com o propósito da categoria.</value>
+  </data>
+  <data name="PurposeCodeExists" xml:space="preserve">
+    <value>Já existe um CategoryPurpose com o code '{0}'.</value>
+  </data>
+  <data name="TransactionTypeCodeExists" xml:space="preserve">
+    <value>Já existe um TransactionType com o code '{0}'.</value>
+  </data>
+  <data name="SendAFile" xml:space="preserve">
+    <value>Envie um arquivo.</value>
+  </data>
+  <data name="UnsupportedFileType" xml:space="preserve">
+    <value>Tipo de arquivo não suportado. Envie um PDF, JPEG ou PNG.</value>
+  </data>
+  <data name="DailyDocumentLimitReached" xml:space="preserve">
+    <value>Limite diário de documentos atingido. Tente novamente amanhã.</value>
+  </data>
+  <data name="ChargeAlreadyHandled" xml:space="preserve">
+    <value>Esta conta já foi confirmada ou descartada.</value>
+  </data>
+  <data name="DocumentNotWaitingPassword" xml:space="preserve">
+    <value>Este documento não está esperando a senha.</value>
+  </data>
+  <data name="PasswordAttemptsExhausted" xml:space="preserve">
+    <value>Limite de tentativas de senha atingido. Informe o valor da conta.</value>
+  </data>
+  <data name="WrongPasswordAttemptsLeft" xml:space="preserve">
+    <value>Senha incorreta. Restam {0} tentativa(s).</value>
+  </data>
+  <data name="WrongPasswordAttemptsExhausted" xml:space="preserve">
+    <value>Senha incorreta. Limite de tentativas de senha atingido. Informe o valor da conta.</value>
+  </data>
+  <data name="NoPermissionDocument" xml:space="preserve">
+    <value>Você não tem permissão para acessar este documento.</value>
+  </data>
+  <data name="FileNoLongerAvailable" xml:space="preserve">
+    <value>O arquivo não está mais disponível. Envie o PDF de novo.</value>
+  </data>
+  <data name="GmailNotConfigured" xml:space="preserve">
+    <value>A integração com o Gmail não está configurada.</value>
+  </data>
+  <data name="ReconnectGmailForPassword" xml:space="preserve">
+    <value>Reconecte o Gmail para informar a senha.</value>
+  </data>
+  <data name="EmailNoLongerAvailable" xml:space="preserve">
+    <value>O e-mail não está mais disponível no Gmail.</value>
+  </data>
+  <data name="NoPermissionCharge" xml:space="preserve">
+    <value>Você não tem permissão para acessar esta conta.</value>
+  </data>
+  <data name="NoPermissionCharges" xml:space="preserve">
+    <value>Você não tem permissão para acessar contas.</value>
+  </data>
+  <data name="ReturnAddressNotAllowed" xml:space="preserve">
+    <value>Endereço de retorno não permitido.</value>
+  </data>
+  <data name="ConnectGmailFirst" xml:space="preserve">
+    <value>Conecte o Gmail antes de buscar contas.</value>
+  </data>
+  <data name="GmailAccessExpired" xml:space="preserve">
+    <value>O acesso ao Gmail expirou. Conecte o Gmail de novo.</value>
+  </data>
+  <data name="ScanAlreadyRunning" xml:space="preserve">
+    <value>Já existe uma verificação em andamento.</value>
+  </data>
+  <data name="WaitBetweenScans" xml:space="preserve">
+    <value>Aguarde um minuto entre as verificações.</value>
+  </data>
+  <data name="NoPermissionScan" xml:space="preserve">
+    <value>Você não tem permissão para acessar esta verificação.</value>
+  </data>
+  <data name="NoPermissionSender" xml:space="preserve">
+    <value>Você não tem permissão para acessar este remetente.</value>
+  </data>
+  <data name="NoPermissionGmail" xml:space="preserve">
+    <value>Você não tem permissão para acessar o Gmail.</value>
+  </data>
+  <data name="McpTokenNameRequired" xml:space="preserve">
+    <value>O nome do token é obrigatório.</value>
+  </data>
+  <data name="InvalidTokenValidity" xml:space="preserve">
+    <value>Validade inválida: use 30, 90 ou 365 dias.</value>
+  </data>
+  <data name="McpTokenLimitReached" xml:space="preserve">
+    <value>Limite de {0} tokens ativos atingido. Revogue um para criar outro.</value>
+  </data>
+  <data name="NoPermissionMcpTokens" xml:space="preserve">
+    <value>Você não tem permissão para gerenciar tokens do MCP.</value>
+  </data>
+  <data name="ReasonIllegible" xml:space="preserve">
+    <value>O documento está ilegível.</value>
+  </data>
+  <data name="ReasonRefused" xml:space="preserve">
+    <value>O documento não pôde ser analisado.</value>
+  </data>
+  <data name="ReasonPasswordProtected" xml:space="preserve">
+    <value>O PDF está protegido por senha.</value>
+  </data>
+  <data name="ReasonPasswordExpired" xml:space="preserve">
+    <value>O prazo para informar a senha terminou.</value>
+  </data>
+  <data name="ReasonGenericFailure" xml:space="preserve">
+    <value>Não foi possível processar o documento.</value>
+  </data>
+  <data name="ReasonPdfTooLarge" xml:space="preserve">
+    <value>O PDF excede o tamanho máximo de {0} MB.</value>
+  </data>
+  <data name="VerificationBodyRegistration" xml:space="preserve">
+    <value>Family Vault: seu código de cadastro é {0}. Não compartilhe.</value>
+  </data>
+  <data name="VerificationBodyReset" xml:space="preserve">
+    <value>Family Vault: seu código de recuperação é {0}. Não compartilhe.</value>
+  </data>
+  <data name="VerificationSubjectRegistration" xml:space="preserve">
+    <value>Seu código de cadastro do Family Vault</value>
+  </data>
+  <data name="VerificationSubjectReset" xml:space="preserve">
+    <value>Seu código de recuperação do Family Vault</value>
+  </data>
+  <data name="IdentityDefaultError" xml:space="preserve">
+    <value>Ocorreu um erro desconhecido.</value>
+  </data>
+  <data name="IdentityPasswordTooShort" xml:space="preserve">
+    <value>A senha deve ter pelo menos {0} caracteres.</value>
+  </data>
+  <data name="IdentityPasswordRequiresDigit" xml:space="preserve">
+    <value>A senha deve ter pelo menos um número.</value>
+  </data>
+  <data name="IdentityPasswordRequiresLower" xml:space="preserve">
+    <value>A senha deve ter pelo menos uma letra minúscula.</value>
+  </data>
+  <data name="IdentityPasswordRequiresUpper" xml:space="preserve">
+    <value>A senha deve ter pelo menos uma letra maiúscula.</value>
+  </data>
+  <data name="IdentityPasswordRequiresNonAlphanumeric" xml:space="preserve">
+    <value>A senha deve ter pelo menos um caractere especial.</value>
+  </data>
+  <data name="IdentityPasswordRequiresUniqueChars" xml:space="preserve">
+    <value>A senha deve ter pelo menos {0} caracteres diferentes.</value>
+  </data>
+  <data name="IdentityConcurrencyFailure" xml:space="preserve">
+    <value>O registro foi alterado por outra operação. Tente novamente.</value>
+  </data>
+  <data name="IdentityDuplicateUserName" xml:space="preserve">
+    <value>O login '{0}' já está em uso.</value>
+  </data>
+  <data name="IdentityInvalidUserName" xml:space="preserve">
+    <value>O login '{0}' é inválido.</value>
+  </data>
+  <data name="IdentityDuplicateEmail" xml:space="preserve">
+    <value>O e-mail '{0}' já está em uso.</value>
+  </data>
+  <data name="IdentityInvalidEmail" xml:space="preserve">
+    <value>O e-mail '{0}' é inválido.</value>
+  </data>
+  <data name="IdentityDuplicateRoleName" xml:space="preserve">
+    <value>O papel '{0}' já existe.</value>
+  </data>
+  <data name="IdentityInvalidRoleName" xml:space="preserve">
+    <value>O papel '{0}' é inválido.</value>
+  </data>
+  <data name="IdentityUserAlreadyInRole" xml:space="preserve">
+    <value>O usuário já tem o papel '{0}'.</value>
+  </data>
+  <data name="IdentityUserNotInRole" xml:space="preserve">
+    <value>O usuário não tem o papel '{0}'.</value>
+  </data>
+  <data name="IdentityUserAlreadyHasPassword" xml:space="preserve">
+    <value>O usuário já tem senha definida.</value>
+  </data>
+  <data name="IdentityUserLockoutNotEnabled" xml:space="preserve">
+    <value>O bloqueio não está habilitado para este usuário.</value>
+  </data>
+  <data name="IdentityLoginAlreadyAssociated" xml:space="preserve">
+    <value>Já existe um usuário com este login externo.</value>
+  </data>
+  <data name="IdentityRecoveryCodeRedemptionFailed" xml:space="preserve">
+    <value>Código de recuperação inválido.</value>
+  </data>
+  <data name="CurrentPasswordRequired" xml:space="preserve">
+    <value>Senha atual é obrigatória.</value>
+  </data>
+  <data name="PasswordRequired" xml:space="preserve">
+    <value>Senha é obrigatória.</value>
+  </data>
+  <data name="PasswordMax100" xml:space="preserve">
+    <value>Senha deve ter no máximo 100 caracteres.</value>
+  </data>
+  <data name="PasswordConfirmationRequired" xml:space="preserve">
+    <value>Confirmação de senha é obrigatória.</value>
+  </data>
+  <data name="PasswordConfirmationRequiredNoPeriod" xml:space="preserve">
+    <value>Confirmação de senha é obrigatória</value>
+  </data>
+  <data name="PasswordFieldRequired" xml:space="preserve">
+    <value>Password é obrigatório.</value>
+  </data>
+  <data name="FirstNameMax30" xml:space="preserve">
+    <value>O Primeiro nome deve ter no máximo 30 caracteres.</value>
+  </data>
+  <data name="FirstNameRequired" xml:space="preserve">
+    <value>O primeiro nome é obrigatório.</value>
+  </data>
+  <data name="LastNameMax70" xml:space="preserve">
+    <value>O Sobrenome deve ter no máximo 70 caracteres.</value>
+  </data>
+  <data name="LastNameRequired" xml:space="preserve">
+    <value>O Sobrenome é obrigatório.</value>
+  </data>
+  <data name="AgeRequired" xml:space="preserve">
+    <value>A Idade é obrigatória</value>
+  </data>
+  <data name="AgeRange" xml:space="preserve">
+    <value>A Idade deve estar entre 0 e 150.</value>
+  </data>
+  <data name="CodeRequired" xml:space="preserve">
+    <value>Código é obrigatório.</value>
+  </data>
+  <data name="CodeInvalid" xml:space="preserve">
+    <value>Código inválido.</value>
+  </data>
+  <data name="DescriptionRequired" xml:space="preserve">
+    <value>A descrição é obrigatória.</value>
+  </data>
+  <data name="DescriptionMax255" xml:space="preserve">
+    <value>A descrição deve ter no máximo 255 caracteres.</value>
+  </data>
+  <data name="DescriptionMax500" xml:space="preserve">
+    <value>A descrição deve ter no máximo 500 caracteres.</value>
+  </data>
+  <data name="CategoryPurposeRequired" xml:space="preserve">
+    <value>A finalidade da categoria é obrigatória.</value>
+  </data>
+  <data name="AmountRange" xml:space="preserve">
+    <value>O valor deve estar entre 0,01 e 999.999.999.</value>
+  </data>
+  <data name="DueDateRequired" xml:space="preserve">
+    <value>O vencimento é obrigatório.</value>
+  </data>
+  <data name="CategoryRequired" xml:space="preserve">
+    <value>A categoria é obrigatória.</value>
+  </data>
+  <data name="IssuerMax200" xml:space="preserve">
+    <value>O emissor deve ter no máximo 200 caracteres.</value>
+  </data>
+  <data name="DocumentPasswordRequired" xml:space="preserve">
+    <value>A senha é obrigatória.</value>
+  </data>
+  <data name="DocumentPasswordLength" xml:space="preserve">
+    <value>A senha deve ter entre 1 e 100 caracteres.</value>
+  </data>
+  <data name="McpTokenNameMax100" xml:space="preserve">
+    <value>O nome do token deve ter no máximo 100 caracteres.</value>
+  </data>
+  <data name="UserIdMax450" xml:space="preserve">
+    <value>O UserId deve ter no máximo 450 caracteres.</value>
+  </data>
+  <data name="TransactionTypeRequired" xml:space="preserve">
+    <value>O tipo de transação é obrigatório.</value>
+  </data>
+  <data name="RoleRequired" xml:space="preserve">
+    <value>O papel é obrigatório.</value>
+  </data>
+  <data name="EmailMax256" xml:space="preserve">
+    <value>O e-mail deve ter no máximo 256 caracteres.</value>
+  </data>
+  <data name="PhoneNumberRequired" xml:space="preserve">
+    <value>Número de telefone é obrigatório.</value>
+  </data>
+  <data name="PhoneNumberInvalid" xml:space="preserve">
+    <value>Número de telefone inválido.</value>
+  </data>
+</root>

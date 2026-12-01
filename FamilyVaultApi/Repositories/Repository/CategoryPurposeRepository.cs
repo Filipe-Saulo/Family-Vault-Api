@@ -6,6 +6,7 @@ using FamilyVaultApi.Exceptions;
 using FamilyVaultApi.Models.Dto.Requests.CategoryPurpose;
 using FamilyVaultApi.Models.Dto.Responses.CategoryPurpose;
 using FamilyVaultApi.Repositories.IRepository;
+using FamilyVaultApi.Resources;
 using Microsoft.EntityFrameworkCore;
 
 namespace FamilyVaultApi.Repositories.Repository
@@ -27,7 +28,7 @@ namespace FamilyVaultApi.Repositories.Repository
 
             var codeExists = await _context.CategoryPurposes.AnyAsync(x => x.Code == code);
             if (codeExists)
-                throw new BadRequestException($"Já existe um CategoryPurpose com o code '{code}'.");
+                throw new BadRequestException(Messages.PurposeCodeExists(code));
 
             var entity = _mapper.Map<CategoryPurpose>(dto);
             entity.Code = code;
@@ -58,7 +59,7 @@ namespace FamilyVaultApi.Repositories.Repository
         {
             var entity = await _context.CategoryPurposes.FindAsync(id);
             if (entity == null)
-                throw new NotFoundException("Finalidade", id);
+                throw new NotFoundException(Messages.EntityPurpose, id);
 
             entity.Name = dto.Name;
             entity.Description = dto.Description;

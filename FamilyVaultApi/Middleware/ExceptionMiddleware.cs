@@ -1,5 +1,6 @@
 using FamilyVaultApi.Common;
 using FamilyVaultApi.Exceptions;
+using FamilyVaultApi.Resources;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using System.Net;
@@ -82,14 +83,14 @@ namespace FamilyVaultApi.Middleware
                 // Corpo acima do limite (413) ou malformado, detectado pelo servidor ao ler o request
                 _logger.LogWarning(ex, "Requisição recusada pelo servidor. TraceId={TraceId}", traceId);
                 var message = ex.StatusCode == StatusCodes.Status413PayloadTooLarge
-                    ? "A requisição excede o tamanho máximo permitido."
-                    : "Requisição inválida.";
+                    ? Messages.RequestTooLarge
+                    : Messages.InvalidRequest;
                 await HandleExceptionAsync(context, (HttpStatusCode)ex.StatusCode, message, traceId);
             }
             catch (DbUpdateException ex)
             {
                 _logger.LogWarning(ex, "Conflito ao gravar no banco. TraceId={TraceId}", traceId);
-                await HandleExceptionAsync(context, HttpStatusCode.Conflict, "Operação conflita com registros relacionados.", traceId);
+                await HandleExceptionAsync(context, HttpStatusCode.Conflict, Messages.RelatedRecordsConflict, traceId);
             }
             catch (Exception ex)
             {

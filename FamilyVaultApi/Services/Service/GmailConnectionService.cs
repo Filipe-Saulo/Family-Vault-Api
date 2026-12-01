@@ -7,6 +7,7 @@ using FamilyVaultApi.Models.Internal;
 using FamilyVaultApi.Models.Internal.Enums;
 using FamilyVaultApi.Repositories.IRepository;
 using FamilyVaultApi.Services.IService;
+using FamilyVaultApi.Resources;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Options;
 using System.Security;
@@ -20,8 +21,6 @@ namespace FamilyVaultApi.Services.Service
     // A leitura do Gmail é do worker (GmailScanProcessor); aqui só se cria a verificação.
     public class GmailConnectionService : IGmailConnectionService
     {
-        private const string NotConfiguredMessage = "A integração com o Gmail não está configurada.";
-
         private readonly IGmailRepository _repository;
         private readonly IServiceProvider _services;
         private readonly GmailOptions _options;
@@ -48,7 +47,7 @@ namespace FamilyVaultApi.Services.Service
 
             var returnUrl = string.IsNullOrWhiteSpace(dto?.ReturnUrl) ? _options.AllowedReturnUrls[0] : dto.ReturnUrl.Trim();
             if (!_options.AllowedReturnUrls.Contains(returnUrl, StringComparer.Ordinal))
-                throw new BadRequestException("Endereço de retorno não permitido.");
+                throw new BadRequestException(Messages.ReturnAddressNotAllowed);
 
             var state = WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(32));
             var now = Now();
@@ -150,16 +149,16 @@ namespace FamilyVaultApi.Services.Service
 
             var connection = await _repository.GetConnectionAsync(userId);
             if (connection == null)
-                throw new BadRequestException("Conecte o Gmail antes de buscar contas.");
+                throw new BadRequestException(Messages.ConnectGmailFirst);
             if (connection.Status != GmailConnectionStatus.Active)
-                throw new BadRequestException("O acesso ao Gmail expirou. Conecte o Gmail de novo.");
+                throw new BadRequestException(Messages.GmailAccessExpired);
 
             if (await _repository.HasRunningScanAsync(userId))
-                throw new ConflictException("Já existe uma verificação em andamento.");
+                throw new ConflictException(Messages.ScanAlreadyRunning);
 
             var now = Now();
             if (!await _repository.TryMarkScanRequestedAsync(userId, now.AddSeconds(-_options.ManualScanMinIntervalSeconds), now))
-                throw new TooManyRequestsException("Aguarde um minuto entre as verificações.");
+                throw new TooManyRequestsException(Messages.WaitBetweenScans);
 
             // Sem verificação inicial concluída, o botão refaz a inicial
             var scan = connection.InitialScanCompletedAt == null
@@ -175,10 +174,10 @@ namespace FamilyVaultApi.Services.Service
             var userId = GetCallerId(userClaims);
 
             var scan = await _repository.GetScanAsync(scanId)
-                ?? throw new NotFoundException("Verificação", scanId);
+                ?? throw new NotFoundException(Messages.EntityScan, scanId);
 
             if (scan.UserId != userId)
-                throw new SecurityException("Você não tem permissão para acessar esta verificação.");
+                throw new SecurityException(Messages.NoPermissionScan);
 
             return _mapper.Map<GmailScanResponseDto>(scan);
         }
@@ -195,10 +194,10 @@ namespace FamilyVaultApi.Services.Service
             var userId = GetCallerId(userClaims);
 
             var sender = await _repository.GetIgnoredSenderAsync(id)
-                ?? throw new NotFoundException("Remetente ignorado", id);
+                ?? throw new NotFoundException(Messages.EntityIgnoredSender, id);
 
             if (sender.UserId != userId)
-                throw new SecurityException("Você não tem permissão para acessar este remetente.");
+                throw new SecurityException(Messages.NoPermissionSender);
 
             await _repository.DeleteIgnoredSenderAsync(id);
         }
@@ -238,7 +237,7 @@ namespace FamilyVaultApi.Services.Service
         }
 
         private IGmailApiClient RequireClient() =>
-            _services.GetService<IGmailApiClient>() ?? throw new BadRequestException(NotConfiguredMessage);
+            _services.GetService<IGmailApiClient>() ?? throw new BadRequestException(Messages.GmailNotConfigured);
 
         private DateTime Now() => _timeProvider.GetUtcNow().UtcDateTime;
 
@@ -255,7 +254,7 @@ namespace FamilyVaultApi.Services.Service
         {
             var callerId = userClaims.FindFirst("uid")?.Value;
             if (string.IsNullOrEmpty(callerId))
-                throw new SecurityException("Você não tem permissão para acessar o Gmail.");
+                throw new SecurityException(Messages.NoPermissionGmail);
 
             return callerId;
         }

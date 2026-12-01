@@ -3,6 +3,7 @@ using FamilyVaultApi.Exceptions;
 using FamilyVaultApi.Models.Dto.Requests.Account;
 using FamilyVaultApi.Models.Internal.Enums;
 using FamilyVaultApi.Services.IService;
+using FamilyVaultApi.Resources;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
@@ -100,7 +101,7 @@ namespace FamilyVaultApi.Services.Service
             var normalized = _userManager.NormalizeEmail(email);
             var users = await _userManager.Users.Where(u => u.NormalizedEmail == normalized).Take(2).ToListAsync();
             if (users.Count > 1)
-                throw new ConflictException("Este e-mail está em mais de uma conta. Entre com telefone ou e-mail e senha.");
+                throw new ConflictException(Messages.EmailInMultipleAccounts);
 
             return users.SingleOrDefault();
         }

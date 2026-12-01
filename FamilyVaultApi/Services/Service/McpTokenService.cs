@@ -4,6 +4,7 @@ using FamilyVaultApi.Models.Dto.Requests.McpToken;
 using FamilyVaultApi.Models.Dto.Responses.McpToken;
 using FamilyVaultApi.Repositories.IRepository;
 using FamilyVaultApi.Services.IService;
+using FamilyVaultApi.Resources;
 using Microsoft.AspNetCore.WebUtilities;
 using System.Security;
 using System.Security.Claims;
@@ -50,17 +51,17 @@ namespace FamilyVaultApi.Services.Service
 
             var name = dto.Name?.Trim() ?? string.Empty;
             if (name.Length == 0)
-                throw new BadRequestException("O nome do token é obrigatório.");
+                throw new BadRequestException(Messages.McpTokenNameRequired);
 
             var days = dto.ExpiresInDays ?? DefaultExpiresInDays;
             if (!AllowedExpiresInDays.Contains(days))
-                throw new BadRequestException("Validade inválida: use 30, 90 ou 365 dias.");
+                throw new BadRequestException(Messages.InvalidTokenValidity);
 
             // Contar e depois inserir, sem trava: duas criações simultâneas da mesma pessoa podem passar de 5. Aceito,
             // porque só afeta quem criou e cada token continua revogável.
             var now = Now();
             if (await _repository.CountActiveForUserAsync(userId, now) >= MaxActiveTokens)
-                throw new ConflictException($"Limite de {MaxActiveTokens} tokens ativos atingido. Revogue um para criar outro.");
+                throw new ConflictException(Messages.McpTokenLimitReached(MaxActiveTokens));
 
             var rawToken = TokenPrefix + WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(32));
             var token = new PersonalAccessToken
@@ -95,7 +96,7 @@ namespace FamilyVaultApi.Services.Service
             // Token de outra pessoa responde como inexistente, para não revelar que o id existe
             var token = await _repository.FindByIdAsync(id);
             if (token == null || token.UserId != userId)
-                throw new NotFoundException("Token MCP", id);
+                throw new NotFoundException(Messages.EntityMcpToken, id);
 
             if (token.RevokedAt == null)
                 await _repository.RevokeAsync(id, Now());
@@ -133,7 +134,7 @@ namespace FamilyVaultApi.Services.Service
         {
             var callerId = userClaims.FindFirst("uid")?.Value;
             if (string.IsNullOrEmpty(callerId))
-                throw new SecurityException("Você não tem permissão para gerenciar tokens do MCP.");
+                throw new SecurityException(Messages.NoPermissionMcpTokens);
 
             return callerId;
         }

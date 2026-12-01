@@ -1,3 +1,4 @@
+using FamilyVaultApi.Common;
 using FamilyVaultApi.Data.Entities;
 using FamilyVaultApi.Exceptions;
 using FamilyVaultApi.Models.Internal;
@@ -18,11 +19,11 @@ namespace FamilyVaultApi.Services.Service
         // Corpo de e-mail maior que isso é cortado antes de ir para a IA (faturas trazem o resumo no começo)
         public const int EmailBodyMaxChars = 20_000;
         public const string EmailBodyContentType = "text/plain";
-        public const string PasswordProtectedReason = "O PDF está protegido por senha.";
-        private const string PasswordExpiredReason = "O prazo para informar a senha terminou.";
-        private const string GenericFailureReason = "Não foi possível processar o documento.";
-        private const string UnreadableReason = "O documento está ilegível.";
-        private const string EmailGoneReason = "O e-mail não está mais disponível no Gmail.";
+        public const string PasswordProtectedReason = FailureReasons.PasswordProtected;
+        private const string PasswordExpiredReason = FailureReasons.PasswordExpired;
+        private const string GenericFailureReason = FailureReasons.GenericFailure;
+        private const string UnreadableReason = FailureReasons.Illegible;
+        private const string EmailGoneReason = FailureReasons.EmailGone;
 
         private readonly IChargeRepository _repository;
         private readonly IChargeExtractor _extractor;

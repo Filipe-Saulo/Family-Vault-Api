@@ -1,3 +1,4 @@
+using FamilyVaultApi.Resources;
 using System.ComponentModel.DataAnnotations;
 
 namespace FamilyVaultApi.Models.Dto.Requests.Account
@@ -5,17 +6,17 @@ namespace FamilyVaultApi.Models.Dto.Requests.Account
     public class ResetPasswordWithCodeRequestDto
     {
         // Exatamente um entre Phone e Email (conferido no service)
-        [StringLength(30, ErrorMessage = "Telefone inválido.")]
+        [StringLength(30, ErrorMessageResourceType = typeof(Messages), ErrorMessageResourceName = nameof(Messages.InvalidPhone))]
         public string? Phone { get; set; }
-        [StringLength(254, ErrorMessage = "E-mail inválido.")]
+        [StringLength(254, ErrorMessageResourceType = typeof(Messages), ErrorMessageResourceName = nameof(Messages.InvalidEmail))]
         public string? Email { get; set; }
-        [Required(ErrorMessage = "Código é obrigatório.")]
-        [StringLength(10, ErrorMessage = "Código inválido.")]
+        [Required(ErrorMessageResourceType = typeof(Messages), ErrorMessageResourceName = nameof(Messages.CodeRequired))]
+        [StringLength(10, ErrorMessageResourceType = typeof(Messages), ErrorMessageResourceName = nameof(Messages.CodeInvalid))]
         public string Code { get; set; }
-        [Required(ErrorMessage = "Senha é obrigatória.")]
-        [StringLength(100, ErrorMessage = "Senha deve ter no máximo 100 caracteres.")]
+        [Required(ErrorMessageResourceType = typeof(Messages), ErrorMessageResourceName = nameof(Messages.PasswordRequired))]
+        [StringLength(100, ErrorMessageResourceType = typeof(Messages), ErrorMessageResourceName = nameof(Messages.PasswordMax100))]
         public string Password { get; set; }
-        [Required(ErrorMessage = "Confirmação de senha é obrigatória.")]
+        [Required(ErrorMessageResourceType = typeof(Messages), ErrorMessageResourceName = nameof(Messages.PasswordConfirmationRequired))]
         public string PasswordConfirm { get; set; }
     }
 }

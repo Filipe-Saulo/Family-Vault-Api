@@ -1,3 +1,4 @@
+using FamilyVaultApi.Resources;
 using FamilyVaultApi.Common;
 using FamilyVaultApi.Models.Dto;
 using FamilyVaultApi.Models.Dto.Requests.Charge;
@@ -39,7 +40,7 @@ namespace FamilyVaultApi.Controllers
             if (file != null)
             {
                 if (file.Length > _maxUploadBytes)
-                    throw new BadRequestException($"O arquivo excede o tamanho máximo de {_maxUploadBytes / (1024 * 1024)} MB.");
+                    throw new BadRequestException(Messages.FileTooLarge(_maxUploadBytes / (1024 * 1024)));
 
                 using var stream = new MemoryStream();
                 await file.CopyToAsync(stream);

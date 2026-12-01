@@ -6,6 +6,7 @@ using FamilyVaultApi.Models.Dto.Responses.User;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using FamilyVaultApi.Models.Dto.Requests.User;
+using FamilyVaultApi.Resources;
 
 namespace FamilyVaultApi.Controllers
 {
@@ -51,7 +52,7 @@ namespace FamilyVaultApi.Controllers
         public async Task<ActionResult<ApiResponse<UserResponseDto>>> UpdateUser([FromRoute] string id, [FromBody] UpdateUserDto dto)
         {
             var result = await _userService.UpdateUserAsync(id, dto, User);
-            return Ok(ApiResponse<UserResponseDto>.Ok(result, "Usuário atualizado com sucesso"));
+            return Ok(ApiResponse<UserResponseDto>.Ok(result, Messages.UserUpdated));
         }
 
         [HttpDelete("{id}")]
@@ -59,7 +60,7 @@ namespace FamilyVaultApi.Controllers
         public async Task<ActionResult<ApiResponse<object>>> DeleteUser([FromRoute] string id)
         {
             await _userService.DeleteUserAsync(id, User);
-            return Ok(ApiResponse<object>.Ok(null, "Usuário excluído com sucesso"));
+            return Ok(ApiResponse<object>.Ok(null, Messages.UserDeleted));
         }
 
         [HttpPut("{id}/role")]
@@ -67,7 +68,7 @@ namespace FamilyVaultApi.Controllers
         public async Task<ActionResult<ApiResponse<UserResponseDto>>> ChangeRole([FromRoute] string id, [FromBody] ChangeUserRoleDto dto)
         {
             var result = await _userService.ChangeRoleAsync(id, dto, User);
-            return Ok(ApiResponse<UserResponseDto>.Ok(result, "Papel alterado com sucesso"));
+            return Ok(ApiResponse<UserResponseDto>.Ok(result, Messages.RoleChanged));
         }
 
         [HttpPost("{id}/password")]
@@ -75,7 +76,7 @@ namespace FamilyVaultApi.Controllers
         public async Task<ActionResult<ApiResponse<object>>> SetPassword([FromRoute] string id, [FromBody] SetUserPasswordRequestDto dto)
         {
             await _passwordService.SetUserPasswordAsync(id, dto);
-            return Ok(ApiResponse<object>.Ok(null, "Senha do usuário alterada com sucesso"));
+            return Ok(ApiResponse<object>.Ok(null, Messages.UserPasswordChanged));
         }
 
         [HttpGet("{userId}/permissions")]
@@ -91,7 +92,7 @@ namespace FamilyVaultApi.Controllers
         public async Task<ActionResult<ApiResponse<object>>> GrantPermission([FromRoute] string userId, [FromBody] GrantPermissionDto dto)
         {
             await _userService.GrantPermissionAsync(userId, dto.Permission);
-            return Ok(ApiResponse<object>.Ok(null, "Permissão concedida"));
+            return Ok(ApiResponse<object>.Ok(null, Messages.PermissionGranted));
         }
 
         [HttpDelete("{userId}/permissions/{permission}")]
@@ -99,7 +100,7 @@ namespace FamilyVaultApi.Controllers
         public async Task<ActionResult<ApiResponse<object>>> RevokePermission([FromRoute] string userId, [FromRoute] PermissionCode permission)
         {
             await _userService.RevokePermissionAsync(userId, permission);
-            return Ok(ApiResponse<object>.Ok(null, "Permissão revogada"));
+            return Ok(ApiResponse<object>.Ok(null, Messages.PermissionRevoked));
         }
     }
 }

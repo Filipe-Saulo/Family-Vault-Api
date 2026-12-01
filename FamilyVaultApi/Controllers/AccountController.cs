@@ -4,6 +4,7 @@ using FamilyVaultApi.Models.Dto.Requests.Account;
 using FamilyVaultApi.Models.Dto.Responses.Account;
 using FamilyVaultApi.Models.Internal.Enums;
 using FamilyVaultApi.Services.IService;
+using FamilyVaultApi.Resources;
 using Microsoft.AspNetCore.Mvc;
 
 namespace FamilyVaultApi.Controllers
@@ -27,7 +28,7 @@ namespace FamilyVaultApi.Controllers
 
             await _accountService.SendRegistrationCodeAsync(dto);
             return StatusCode(StatusCodes.Status202Accepted,
-                ApiResponse<object>.Accepted("Se o telefone ou e-mail puder ser cadastrado, enviaremos um código."));
+                ApiResponse<object>.Accepted(Messages.RegistrationCodeAccepted));
         }
 
         [HttpPost("register")]
@@ -44,7 +45,7 @@ namespace FamilyVaultApi.Controllers
                 return BadRequest(ApiResponse<string>.BadRequest(string.Join(" | ", mensagens)));
             }
 
-            return StatusCode(StatusCodes.Status201Created, ApiResponse<string>.Created(null, "Usuário registrado com sucesso."));
+            return StatusCode(StatusCodes.Status201Created, ApiResponse<string>.Created(null, Messages.UserRegistered));
         }
 
         [HttpPost("web/login")]
@@ -60,7 +61,7 @@ namespace FamilyVaultApi.Controllers
                     Token = authResponse.Token,
                     RefreshToken = null
                 },
-                "Login realizado com sucesso."
+                Messages.LoginSucceeded
             ));
         }
 
@@ -68,7 +69,7 @@ namespace FamilyVaultApi.Controllers
         public async Task<ActionResult<ApiResponse<AuthResponseDto>>> LoginApp([FromBody] LoginRequestDto loginDto)
         {
             var authResponse = await _accountService.LoginAsync(loginDto, AuthClient.App);
-            return Ok(ApiResponse<AuthResponseDto>.Ok(authResponse, "Login realizado com sucesso."));
+            return Ok(ApiResponse<AuthResponseDto>.Ok(authResponse, Messages.LoginSucceeded));
         }
 
         [HttpPost("app/google")]
@@ -78,7 +79,7 @@ namespace FamilyVaultApi.Controllers
                 return BadRequest(ApiResponse<AuthResponseDto>.BadRequest(StandardMessages.NullBody));
 
             var authResponse = await _accountService.LoginWithGoogleAsync(dto);
-            return Ok(ApiResponse<AuthResponseDto>.Ok(authResponse, "Login realizado com sucesso."));
+            return Ok(ApiResponse<AuthResponseDto>.Ok(authResponse, Messages.LoginSucceeded));
         }
 
         [HttpPost("logout")]
@@ -87,7 +88,7 @@ namespace FamilyVaultApi.Controllers
             // O app manda o refresh no corpo; o web, no cookie
             await _accountService.LogoutAsync(request?.RefreshToken ?? Request.Cookies["refreshToken"]);
             ClearRefreshTokenCookie();
-            return Ok(ApiResponse<object>.Ok(null, "Logout realizado com sucesso."));
+            return Ok(ApiResponse<object>.Ok(null, Messages.LogoutSucceeded));
         }
 
         [HttpPost("web/refreshtoken")]
@@ -105,11 +106,11 @@ namespace FamilyVaultApi.Controllers
                 : request?.RefreshToken;
 
             if (string.IsNullOrEmpty(refreshToken))
-                throw new UnauthorizedAccessException("Refresh Token não encontrado.");
+                throw new UnauthorizedAccessException(Messages.RefreshTokenNotFound);
 
             var accessToken = Request.Headers["Authorization"].ToString().Replace("Bearer ", "");
             if (string.IsNullOrEmpty(accessToken) || accessToken == "null")
-                throw new BadRequestException("Token inválido.");
+                throw new BadRequestException(Messages.InvalidToken);
 
             var result = await _accountService.RefreshTokenAsync(new RefreshTokenRequestDto
             {

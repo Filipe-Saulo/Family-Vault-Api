@@ -4,6 +4,7 @@ using FamilyVaultApi.Models.Dto.Responses.Category;
 using FamilyVaultApi.Models.Internal;
 using FamilyVaultApi.Models.Internal.Enums;
 using FamilyVaultApi.Services.IService;
+using FamilyVaultApi.Resources;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -50,7 +51,7 @@ namespace FamilyVaultApi.Controllers
         public async Task<ActionResult<ApiResponse<CategoryResponseDto>>> Put(int id, [FromBody] UpdateCategoryDto dto)
         {
             var result = await _categoryService.UpdateAsync(id, dto, User);
-            return Ok(ApiResponse<CategoryResponseDto>.Ok(result, "Categoria atualizada"));
+            return Ok(ApiResponse<CategoryResponseDto>.Ok(result, Messages.CategoryUpdated));
         }
 
         [HttpDelete("{id:int}")]
@@ -58,7 +59,7 @@ namespace FamilyVaultApi.Controllers
         public async Task<ActionResult<ApiResponse<object>>> Delete(int id)
         {
             await _categoryService.DeleteAsync(id, User);
-            return Ok(ApiResponse<object>.Ok(null, "Categoria removida"));
+            return Ok(ApiResponse<object>.Ok(null, Messages.CategoryRemoved));
         }
     }
 }

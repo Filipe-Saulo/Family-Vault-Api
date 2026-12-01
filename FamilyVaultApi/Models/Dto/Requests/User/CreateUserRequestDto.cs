@@ -1,26 +1,27 @@
 using FamilyVaultApi.Common.Validators.DtoValidators;
+using FamilyVaultApi.Resources;
 using System.ComponentModel.DataAnnotations;
 
 namespace FamilyVaultApi.Models.Dto.Requests.User
 {
     public class CreateUserRequestDto
     {
-        [Required(ErrorMessage = "O primeiro nome é obrigatório.")]
-        [StringLength(30, ErrorMessage = "O Primeiro nome deve ter no máximo 30 caracteres.")]
+        [Required(ErrorMessageResourceType = typeof(Messages), ErrorMessageResourceName = nameof(Messages.FirstNameRequired))]
+        [StringLength(30, ErrorMessageResourceType = typeof(Messages), ErrorMessageResourceName = nameof(Messages.FirstNameMax30))]
         public string FirstName { get; set; }
-        [Required(ErrorMessage = "O Sobrenome é obrigatório.")]
-        [StringLength(70, ErrorMessage = "O Sobrenome deve ter no máximo 70 caracteres.")]
+        [Required(ErrorMessageResourceType = typeof(Messages), ErrorMessageResourceName = nameof(Messages.LastNameRequired))]
+        [StringLength(70, ErrorMessageResourceType = typeof(Messages), ErrorMessageResourceName = nameof(Messages.LastNameMax70))]
         public string LastName { get; set; }
-        [Range(0, 150, ErrorMessage = "A Idade deve estar entre 0 e 150.")]
+        [Range(0, 150, ErrorMessageResourceType = typeof(Messages), ErrorMessageResourceName = nameof(Messages.AgeRange))]
         public int Age { get; set; }
-        [Required(ErrorMessage = "Password é obrigatório.")]
+        [Required(ErrorMessageResourceType = typeof(Messages), ErrorMessageResourceName = nameof(Messages.PasswordFieldRequired))]
         public string Password { get; set; }
-        [Required(ErrorMessage = "Confirmação de senha é obrigatória")]
+        [Required(ErrorMessageResourceType = typeof(Messages), ErrorMessageResourceName = nameof(Messages.PasswordConfirmationRequiredNoPeriod))]
         public string PasswordConfirm { get; set; }
-        [Required(ErrorMessage = "O papel é obrigatório.")]
-        [RegularExpression("^(Administrator|User)$", ErrorMessage = "O papel deve ser Administrator ou User.")]
+        [Required(ErrorMessageResourceType = typeof(Messages), ErrorMessageResourceName = nameof(Messages.RoleRequired))]
+        [RegularExpression("^(Administrator|User)$", ErrorMessageResourceType = typeof(Messages), ErrorMessageResourceName = nameof(Messages.RoleMustBeAdministratorOrUser))]
         public string Role { get; set; }
-        [StringLength(256, ErrorMessage = "O e-mail deve ter no máximo 256 caracteres.")]
+        [StringLength(256, ErrorMessageResourceType = typeof(Messages), ErrorMessageResourceName = nameof(Messages.EmailMax256))]
         public string? Email { get; set; }
         [PhoneValidatorCustom]
         public string? PhoneNumber { get; set; }

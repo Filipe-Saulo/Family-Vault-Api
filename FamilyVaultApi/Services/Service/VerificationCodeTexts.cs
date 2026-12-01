@@ -1,20 +1,22 @@
 using FamilyVaultApi.Models.Internal.Enums;
+using FamilyVaultApi.Resources;
 
 namespace FamilyVaultApi.Services.Service
 {
-    // Textos do código de verificação, compartilhados pelos senders de SMS e de e-mail
+    // Textos do código de verificação, compartilhados pelos senders de SMS e de e-mail.
+    // Saem no idioma da requisição que pediu o código: o VerificationCodeDispatcher entrega com a CurrentUICulture dela.
     public static class VerificationCodeTexts
     {
         public static string Body(VerificationPurpose purpose, string code) => purpose switch
         {
-            VerificationPurpose.Registration => $"Family Vault: seu código de cadastro é {code}. Não compartilhe.",
-            _ => $"Family Vault: seu código de recuperação é {code}. Não compartilhe."
+            VerificationPurpose.Registration => Messages.VerificationBodyRegistration(code),
+            _ => Messages.VerificationBodyReset(code)
         };
 
         public static string Subject(VerificationPurpose purpose) => purpose switch
         {
-            VerificationPurpose.Registration => "Seu código de cadastro do Family Vault",
-            _ => "Seu código de recuperação do Family Vault"
+            VerificationPurpose.Registration => Messages.VerificationSubjectRegistration,
+            _ => Messages.VerificationSubjectReset
         };
     }
 }

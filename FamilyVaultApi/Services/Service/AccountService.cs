@@ -7,6 +7,7 @@ using FamilyVaultApi.Models.Internal;
 using FamilyVaultApi.Models.Internal.Enums;
 using FamilyVaultApi.Repositories.IRepository;
 using FamilyVaultApi.Services.IService;
+using FamilyVaultApi.Resources;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.IdentityModel.Tokens;
 using System.IdentityModel.Tokens.Jwt;
@@ -29,7 +30,6 @@ namespace FamilyVaultApi.Services.Service
         private readonly IGoogleIdTokenValidator _googleIdTokenValidator;
 
         private const string GoogleProvider = "Google";
-        private const string InvalidGoogleLoginMessage = "Login com Google inválido.";
 
         public AccountService(IAccountRepository repository, IIdentityService identityService, ITokenService tokenService, IPhoneNumberService phoneNumberService, IRefreshTokenService refreshTokenService,
             IRegistrationCodeStore registrationCodeStore, IVerificationSendLimiter sendLimiter, IVerificationCodeSender codeSender,
@@ -71,7 +71,7 @@ namespace FamilyVaultApi.Services.Service
             var hasPhone = !string.IsNullOrWhiteSpace(dto.PhoneNumber);
             var hasEmail = !string.IsNullOrWhiteSpace(dto.Email);
             if (hasPhone == hasEmail)
-                throw new BadRequestException("Informe o telefone ou o e-mail, só um dos dois.");
+                throw new BadRequestException(Messages.ProvideOnePhoneOrEmail);
 
             // Responde igual para formato inválido, conta existente ou limite estourado, para não revelar quais contas existem
             var channel = hasEmail ? VerificationChannel.Email : VerificationChannel.Sms;
@@ -100,26 +100,26 @@ namespace FamilyVaultApi.Services.Service
             string? destination = null;
 
             if (hasPhone == hasEmail)
-                errors.Add(new IdentityError { Code = "NoCredentials", Description = hasPhone ? "Informe só o telefone ou só o e-mail." : "Informe o telefone ou o e-mail." });
+                errors.Add(new IdentityError { Code = "NoCredentials", Description = hasPhone ? Messages.ProvideOnlyPhoneOrOnlyEmail : Messages.ProvidePhoneOrEmail });
             else
                 destination = ValidateDestinationFormat(channel, hasEmail ? dto.Email : dto.PhoneNumber, errors);
 
             if (dto.Password != dto.PasswordConfirm)
-                errors.Add(new IdentityError { Code = "PasswordMismatch", Description = "As senhas não conferem." });
+                errors.Add(new IdentityError { Code = "PasswordMismatch", Description = Messages.PasswordsDoNotMatch });
 
             if (errors.Any())
                 return errors;
 
             if (!await _registrationCodeStore.VerifyAsync(destination!, VerificationPurpose.Registration, dto.Code))
-                throw new BadRequestException("Código inválido ou expirado.");
+                throw new BadRequestException(Messages.InvalidOrExpiredCode);
 
             // Só depois do código válido: antes disso a mensagem de duplicidade revelaria quais contas existem
             if (await DestinationExistsAsync(channel, destination!))
                 return new[]
                 {
                     channel == VerificationChannel.Email
-                        ? new IdentityError { Code = "DuplicateEmail", Description = "E-mail já cadastrado." }
-                        : new IdentityError { Code = "DuplicatePhoneNumber", Description = "Número já cadastrado." }
+                        ? new IdentityError { Code = "DuplicateEmail", Description = Messages.EmailAlreadyRegistered }
+                        : new IdentityError { Code = "DuplicatePhoneNumber", Description = Messages.PhoneAlreadyRegistered }
                 };
 
             var account = new CreateAccountRequestDto
@@ -145,8 +145,8 @@ namespace FamilyVaultApi.Services.Service
             var destination = FormatDestination(channel, value);
             if (destination == null)
                 errors.Add(channel == VerificationChannel.Email
-                    ? new IdentityError { Code = "InvalidEmail", Description = "E-mail inválido." }
-                    : new IdentityError { Code = "InvalidPhone", Description = "Telefone inválido." });
+                    ? new IdentityError { Code = "InvalidEmail", Description = Messages.InvalidEmail }
+                    : new IdentityError { Code = "InvalidPhone", Description = Messages.InvalidPhone });
 
             return destination;
         }
@@ -157,27 +157,27 @@ namespace FamilyVaultApi.Services.Service
             bool isUser = string.IsNullOrEmpty(loginDto.Email) && !string.IsNullOrEmpty(loginDto.Phone);
 
             if (string.IsNullOrEmpty(loginDto.Email) && string.IsNullOrEmpty(loginDto.Phone))
-                throw new BadRequestException("Usuário não preenchido.");
+                throw new BadRequestException(Messages.UserNotProvided);
 
             if (!isAdmin && !isUser)
-                throw new BadRequestException("Telefone e E-mail estão preenchidos.");
+                throw new BadRequestException(Messages.PhoneAndEmailProvided);
 
             var user = await _identityService.FindUserByLoginAsync(loginDto);
             if (user == null)
-                throw new UnauthorizedAccessException("Usuário ou senha inválidos.");
+                throw new UnauthorizedAccessException(Messages.InvalidCredentials);
 
             // Conta bloqueada responde igual a senha errada, para não revelar quais contas existem
             if (await _identityService.IsLockedOutAsync(user))
-                throw new UnauthorizedAccessException("Usuário ou senha inválidos.");
+                throw new UnauthorizedAccessException(Messages.InvalidCredentials);
 
             // Conta criada pelo Google ainda sem senha: 401 genérico sem contar no lockout, para ninguém bloquear a conta de outro
             if (!await _identityService.HasPasswordAsync(user))
-                throw new UnauthorizedAccessException("Usuário ou senha inválidos.");
+                throw new UnauthorizedAccessException(Messages.InvalidCredentials);
 
             if (!await _identityService.CheckPasswordAsync(user, loginDto.Password))
             {
                 await _identityService.AccessFailedAsync(user);
-                throw new UnauthorizedAccessException("Usuário ou senha inválidos.");
+                throw new UnauthorizedAccessException(Messages.InvalidCredentials);
             }
 
             await _identityService.ResetAccessFailedCountAsync(user);
@@ -186,7 +186,7 @@ namespace FamilyVaultApi.Services.Service
 
             var (userIsAdmin, userIsUser) = await _identityService.GetRolesAsync(user);
             if (!userIsAdmin && !userIsUser)
-                throw new SecurityException("Usuário sem role válida.");
+                throw new SecurityException(Messages.UserWithoutValidRole);
 
             var token = await BuildAccessTokenAsync(user, userIsAdmin, userIsUser);
             var refreshToken = await _refreshTokenService.CreateSessionAsync(user.Id, client);
@@ -202,14 +202,14 @@ namespace FamilyVaultApi.Services.Service
         public async Task<AuthResponseDto> LoginWithGoogleAsync(GoogleLoginRequestDto dto)
         {
             if (string.IsNullOrWhiteSpace(dto?.IdToken))
-                throw new BadRequestException("Informe o idToken do Google.");
+                throw new BadRequestException(Messages.ProvideGoogleIdToken);
 
             if (!_googleIdTokenValidator.IsConfigured)
-                throw new ServiceUnavailableException("Login com Google não configurado.");
+                throw new ServiceUnavailableException(Messages.GoogleLoginNotConfigured);
 
             var google = await _googleIdTokenValidator.ValidateAsync(dto.IdToken);
             if (google == null || !google.EmailVerified || string.IsNullOrWhiteSpace(google.Email) || !EmailValidator.Validar(google.Email.Trim()))
-                throw new UnauthorizedAccessException(InvalidGoogleLoginMessage);
+                throw new UnauthorizedAccessException(Messages.InvalidGoogleLogin);
 
             var email = EmailValidator.Normalizar(google.Email);
 
@@ -261,9 +261,9 @@ namespace FamilyVaultApi.Services.Service
         {
             var (isAdmin, isUser) = await _identityService.GetRolesAsync(user);
             if (isAdmin)
-                throw new SecurityException("Administrador entra com e-mail e senha.");
+                throw new SecurityException(Messages.AdminSignsInWithEmail);
             if (!isUser)
-                throw new SecurityException("Usuário sem role válida.");
+                throw new SecurityException(Messages.UserWithoutValidRole);
 
             return (isAdmin, isUser);
         }
@@ -318,22 +318,22 @@ namespace FamilyVaultApi.Services.Service
         {
             var principal = _tokenService.GetPrincipalFromExpiredToken(request.Token);
             if (principal == null)
-                throw new UnauthorizedAccessException("Token inválido.");
+                throw new UnauthorizedAccessException(Messages.InvalidToken);
 
             var userId = principal.FindFirst("uid")?.Value;
             if (string.IsNullOrEmpty(userId))
-                throw new UnauthorizedAccessException("Token sem identificador de usuário");
+                throw new UnauthorizedAccessException(Messages.TokenWithoutUserId);
 
             var user = await _identityService.FindByIdAsync(userId);
             if (user == null)
-                throw new UnauthorizedAccessException("Usuário não encontrado ou não autorizado.");
+                throw new UnauthorizedAccessException(Messages.UserNotFoundOrUnauthorized);
 
             if (await _identityService.IsLockedOutAsync(user))
-                throw new UnauthorizedAccessException("Refresh token inválido ou expirado.");
+                throw new UnauthorizedAccessException(Messages.InvalidOrExpiredRefreshToken);
 
             var newRefreshToken = await _refreshTokenService.RotateAsync(user.Id, client, request.RefreshToken);
             if (newRefreshToken == null)
-                throw new UnauthorizedAccessException("Refresh token inválido ou expirado.");
+                throw new UnauthorizedAccessException(Messages.InvalidOrExpiredRefreshToken);
 
             var (isAdmin, isUser) = await _identityService.GetRolesAsync(user);
 

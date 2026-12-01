@@ -1,4 +1,5 @@
-﻿using AutoMapper;
+﻿using FamilyVaultApi.Common;
+using AutoMapper;
 using FamilyVaultApi.Data.Entities;
 using FamilyVaultApi.Models.Dto.Requests.Category;
 using FamilyVaultApi.Models.Dto.Responses.Charge;
@@ -82,6 +83,8 @@ namespace FamilyVaultApi.Mapping
                 .ForMember(d => d.DocumentId, opt => opt.MapFrom(src => src.InboundDocumentId))
                 .ForMember(d => d.Source, opt => opt.MapFrom(src => src.Source.ToString()))
                 .ForMember(d => d.Status, opt => opt.MapFrom(src => src.Status.ToString()))
+                // Gravado em português: devolve no idioma da requisição quando é um motivo conhecido
+                .ForMember(d => d.FailureReason, opt => opt.MapFrom(src => FailureReasons.Localize(src.FailureReason)))
                 // Depende do limite configurado: preenchido pelo repositório
                 .ForMember(d => d.PasswordAttemptsRemaining, opt => opt.Ignore());
 
