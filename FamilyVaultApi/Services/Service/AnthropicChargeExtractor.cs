@@ -1,3 +1,4 @@
+using FamilyVaultApi.Common;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -16,8 +17,8 @@ namespace FamilyVaultApi.Services.Service
     // não consegue acionar nada. Quem valida valor, data, linha digitável e categoria é o ChargeDocumentProcessor.
     public class AnthropicChargeExtractor : IChargeExtractor
     {
-        public const string IllegibleReason = "O documento está ilegível.";
-        public const string RefusedReason = "O documento não pôde ser analisado.";
+        public const string IllegibleReason = FailureReasons.Illegible;
+        public const string RefusedReason = FailureReasons.Refused;
 
         internal const string SystemPrompt = """
             Você lê um único documento (PDF ou imagem) enviado por uma pessoa e extrai os dados de uma conta a pagar

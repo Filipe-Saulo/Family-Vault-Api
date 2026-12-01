@@ -6,6 +6,7 @@ using FamilyVaultApi.Models.Dto.Requests.User;
 using FamilyVaultApi.Models.Internal.Enums;
 using FamilyVaultApi.Repositories.IRepository;
 using FamilyVaultApi.Services.IService;
+using FamilyVaultApi.Resources;
 using Microsoft.AspNetCore.Identity;
 using System.Security.Claims;
 
@@ -48,16 +49,16 @@ namespace FamilyVaultApi.Services.Service
             var channel = ResolveChannel(dto.Phone, dto.Email);
 
             if (dto.Password != dto.PasswordConfirm)
-                throw new BadRequestException("A senha e a confirmação de senha não coincidem.");
+                throw new BadRequestException(Messages.PasswordConfirmationMismatch);
 
             var (_, user) = await FindAccountAsync(channel, channel == VerificationChannel.Email ? dto.Email : dto.Phone);
             if (user == null || user.IsDemo || await _identityService.IsLockedOutAsync(user))
-                throw new BadRequestException("Código inválido ou expirado.");
+                throw new BadRequestException(Messages.InvalidOrExpiredCode);
 
             if (!await _identityService.VerifyPasswordResetCodeAsync(user, dto.Code, channel))
             {
                 await _identityService.AccessFailedAsync(user);
-                throw new BadRequestException("Código inválido ou expirado.");
+                throw new BadRequestException(Messages.InvalidOrExpiredCode);
             }
 
             ThrowIfFailed(await _identityService.ResetPasswordAsync(user, dto.Password));
@@ -69,23 +70,23 @@ namespace FamilyVaultApi.Services.Service
         public async Task ChangePasswordAsync(ChangePasswordRequestDto dto, ClaimsPrincipal userClaims)
         {
             if (dto.Password != dto.PasswordConfirm)
-                throw new BadRequestException("A senha e a confirmação de senha não coincidem.");
+                throw new BadRequestException(Messages.PasswordConfirmationMismatch);
 
             var userId = userClaims.FindFirst("uid")?.Value;
             if (string.IsNullOrEmpty(userId))
-                throw new UnauthorizedAccessException("Token sem identificador de usuário");
+                throw new UnauthorizedAccessException(Messages.TokenWithoutUserId);
 
             var user = await _identityService.FindByIdAsync(userId);
             if (user == null)
-                throw new UnauthorizedAccessException("Usuário não encontrado ou não autorizado.");
+                throw new UnauthorizedAccessException(Messages.UserNotFoundOrUnauthorized);
 
             // Conta bloqueada não chega ao Identity: impede testar a senha atual por força bruta
             if (await _identityService.IsLockedOutAsync(user))
-                throw new BadRequestException("Senha atual incorreta.");
+                throw new BadRequestException(Messages.CurrentPasswordIncorrect);
 
             // Conta criada pelo Google ainda sem senha: a primeira vem do "esqueci a senha", e o erro não conta no lockout
             if (!await _identityService.HasPasswordAsync(user))
-                throw new BadRequestException("Esta conta ainda não tem senha. Use \"Esqueci a senha\" para criar uma.");
+                throw new BadRequestException(Messages.AccountHasNoPassword);
 
             var errors = (await _identityService.ChangePasswordAsync(user, dto.CurrentPassword, dto.Password)).ToList();
             if (errors.Any(e => e.Code == "PasswordMismatch"))
@@ -102,11 +103,11 @@ namespace FamilyVaultApi.Services.Service
         public async Task SetUserPasswordAsync(string userId, SetUserPasswordRequestDto dto)
         {
             if (dto.Password != dto.PasswordConfirm)
-                throw new BadRequestException("A senha e a confirmação de senha não coincidem.");
+                throw new BadRequestException(Messages.PasswordConfirmationMismatch);
 
             var user = await _identityService.FindByIdAsync(userId);
             if (user == null)
-                throw new NotFoundException("Usuário", userId);
+                throw new NotFoundException(Messages.EntityUser, userId);
 
             ThrowIfFailed(await _identityService.ResetPasswordAsync(user, dto.Password));
 
@@ -119,7 +120,7 @@ namespace FamilyVaultApi.Services.Service
             var hasPhone = !string.IsNullOrWhiteSpace(phone);
             var hasEmail = !string.IsNullOrWhiteSpace(email);
             if (hasPhone == hasEmail)
-                throw new BadRequestException("Informe o telefone ou o e-mail, só um dos dois.");
+                throw new BadRequestException(Messages.ProvideOnePhoneOrEmail);
 
             return hasEmail ? VerificationChannel.Email : VerificationChannel.Sms;
         }

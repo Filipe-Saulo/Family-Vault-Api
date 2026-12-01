@@ -7,6 +7,7 @@ using FamilyVaultApi.Models.Dto.Requests.TransactionType;
 using FamilyVaultApi.Models.Dto.Responses.TransactionType;
 using FamilyVaultApi.Models.Internal.Enums;
 using FamilyVaultApi.Repositories.IRepository;
+using FamilyVaultApi.Resources;
 using Microsoft.EntityFrameworkCore;
 
 namespace FamilyVaultApi.Repositories.Repository
@@ -28,7 +29,7 @@ namespace FamilyVaultApi.Repositories.Repository
 
             var codeExists = await _context.TransactionTypes.AnyAsync(x => x.Code == code);
             if (codeExists)
-                throw new BadRequestException($"Já existe um TransactionType com o code '{code}'.");
+                throw new BadRequestException(Messages.TransactionTypeCodeExists(code));
 
             var entity = _mapper.Map<TransactionType>(dto);
             entity.Code = code;
@@ -59,7 +60,7 @@ namespace FamilyVaultApi.Repositories.Repository
         {
             var entity = await _context.TransactionTypes.FindAsync(id);
             if (entity == null)
-                throw new NotFoundException("Tipo de transação", id);
+                throw new NotFoundException(Messages.EntityTransactionType, id);
 
             entity.Name = dto.Name;
             entity.Description = dto.Description;

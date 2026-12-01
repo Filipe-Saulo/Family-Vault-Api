@@ -1,3 +1,4 @@
+using FamilyVaultApi.Resources;
 using System.ComponentModel.DataAnnotations;
 
 namespace FamilyVaultApi.Common.Validators.DtoValidators
@@ -17,7 +18,7 @@ namespace FamilyVaultApi.Common.Validators.DtoValidators
             if (value == null || string.IsNullOrWhiteSpace(value.ToString()))
             {
                 var members = validationContext.MemberName == null ? null : new[] { validationContext.MemberName };
-                return new ValidationResult("Número de telefone é obrigatório.", members);
+                return new ValidationResult(Messages.PhoneNumberRequired, members);
             }
 
             return base.IsValid(value, validationContext);

@@ -74,12 +74,16 @@ namespace FamilyVaultApi.Data
             var today = DateOnly.FromDateTime(utcNow);
             var memberIds = members.Select(m => m.Id).ToList();
 
-            // Refaz no máximo uma vez por dia
+            // Refaz no máximo uma vez por dia, exceto se os dados ainda estiverem em português (a demo já foi assim)
             var lastCreated = await context.Transactions
                 .Where(t => memberIds.Contains(t.UserId))
                 .MaxAsync(t => (DateTime?)t.CreatedAt);
-            if (lastCreated.HasValue && DateOnly.FromDateTime(lastCreated.Value) >= today)
+            var legacy = await HasLegacyDataAsync(context, memberIds);
+            if (!legacy && lastCreated.HasValue && DateOnly.FromDateTime(lastCreated.Value) >= today)
                 return;
+
+            if (legacy)
+                await RenameLegacyCategoriesAsync(context, memberIds, utcNow);
 
             var categories = await EnsureCategoriesAsync(context, members, utcNow);
             var transactions = BuildTransactions(members, categories, today, utcNow);
@@ -212,15 +216,83 @@ namespace FamilyVaultApi.Data
         private static string RandomPassword() =>
             $"Dm{Convert.ToBase64String(RandomNumberGenerator.GetBytes(24))}9!a";
 
-        // Categorias pessoais de cada membro (as globais vêm da migration e são só lidas)
+        // Categorias pessoais de cada membro (as globais vêm da migration e são só lidas). A família da demo é em
+        // inglês; as globais ficam como estão no banco (em português).
         private static readonly (string Description, int PurposeId)[] PersonalCategories =
         {
-            ("Moradia", ExpensePurposeId),
-            ("Saúde", ExpensePurposeId),
-            ("Contas da casa", ExpensePurposeId),
+            ("Housing", ExpensePurposeId),
+            ("Health", ExpensePurposeId),
+            ("Utilities", ExpensePurposeId),
             ("Freelance", IncomePurposeId),
-            ("Mesada", IncomePurposeId)
+            ("Allowance", IncomePurposeId)
         };
+
+        // A demo já foi em português: nome antigo -> novo. As categorias pessoais ganham o nome novo no mesmo registro
+        // (o id e as transações ligadas a ele ficam), então não nasce categoria duplicada.
+        private static readonly Dictionary<string, string> LegacyCategoryNames = new()
+        {
+            ["Moradia"] = "Housing",
+            ["Saúde"] = "Health",
+            ["Contas da casa"] = "Utilities",
+            ["Mesada"] = "Allowance"
+        };
+
+        // Descrições de transação que só existiam em português (as que não mudaram, como "Internet", não entram)
+        private static readonly string[] LegacyDescriptions =
+        {
+            "Salário",
+            "Aluguel",
+            "Aporte no Tesouro Selic",
+            "Plano de saúde",
+            "Supermercado",
+            "Feira",
+            "Combustível",
+            "Jantar fora",
+            "Farmácia",
+            "Rendimento do Tesouro Selic",
+            "Projeto freelance",
+            "Conta de luz",
+            "Conta de água",
+            "Cinema",
+            "Restaurante",
+            "Delivery",
+            "Aplicativo de transporte",
+            "Estacionamento",
+            "Mesada",
+            "Recarga do cartão de ônibus",
+            "Lanche",
+            "Cinema com amigas",
+            "Livro"
+        };
+
+        // Dados da demo ainda em português: a refação diária não basta (já pode ter rodado hoje), por isso a próxima
+        // subida refaz mesmo assim
+        private static async Task<bool> HasLegacyDataAsync(DatabaseContext context, List<string> memberIds)
+        {
+            var legacyCategories = LegacyCategoryNames.Keys.ToList();
+            return await context.Categories.AnyAsync(c => c.UserId != null && memberIds.Contains(c.UserId) && legacyCategories.Contains(c.Description))
+                || await context.Transactions.AnyAsync(t => memberIds.Contains(t.UserId) && LegacyDescriptions.Contains(t.Description));
+        }
+
+        private static async Task RenameLegacyCategoriesAsync(DatabaseContext context, List<string> memberIds, DateTime utcNow)
+        {
+            var legacyCategories = LegacyCategoryNames.Keys.ToList();
+            var personal = await context.Categories
+                .Where(c => c.UserId != null && memberIds.Contains(c.UserId))
+                .ToListAsync();
+
+            foreach (var category in personal.Where(c => legacyCategories.Contains(c.Description)))
+            {
+                var newName = LegacyCategoryNames[category.Description];
+                if (personal.Any(c => c.UserId == category.UserId && c.Description == newName))
+                    continue;
+
+                category.Description = newName;
+                category.UpdatedAt = utcNow;
+            }
+
+            await context.SaveChangesAsync();
+        }
 
         private static async Task<Dictionary<(string UserId, string Description), int>> EnsureCategoriesAsync(DatabaseContext context, List<User> members, DateTime utcNow)
         {
@@ -263,46 +335,46 @@ namespace FamilyVaultApi.Data
             // Ana
             new[]
             {
-                new Entry(5, "Salário", "Salário", 7800, 7800, Income: true),
-                new Entry(10, "Moradia", "Aluguel", 2300, 2300),
-                new Entry(10, "Aporte em Investimentos", "Aporte no Tesouro Selic", 800, 800),
-                new Entry(15, "Saúde", "Plano de saúde", 689.90m, 689.90m),
-                new Entry(6, "Alimentação", "Supermercado", 380, 520),
-                new Entry(13, "Alimentação", "Supermercado", 250, 410),
-                new Entry(20, "Alimentação", "Feira", 90, 160),
-                new Entry(27, "Alimentação", "Supermercado", 280, 460),
-                new Entry(8, "Transporte", "Combustível", 180, 260),
-                new Entry(22, "Transporte", "Combustível", 170, 240),
-                new Entry(18, "Lazer", "Jantar fora", 140, 260, Chance: 0.7),
-                new Entry(25, "Saúde", "Farmácia", 45, 130, Chance: 0.6),
-                new Entry(28, "Rendimento em Investimentos", "Rendimento do Tesouro Selic", 38, 72, Income: true)
+                new Entry(5, "Salário", "Salary", 7800, 7800, Income: true),
+                new Entry(10, "Housing", "Rent", 2300, 2300),
+                new Entry(10, "Aporte em Investimentos", "Tesouro Selic deposit", 800, 800),
+                new Entry(15, "Health", "Health insurance", 689.90m, 689.90m),
+                new Entry(6, "Alimentação", "Groceries", 380, 520),
+                new Entry(13, "Alimentação", "Groceries", 250, 410),
+                new Entry(20, "Alimentação", "Farmers market", 90, 160),
+                new Entry(27, "Alimentação", "Groceries", 280, 460),
+                new Entry(8, "Transporte", "Fuel", 180, 260),
+                new Entry(22, "Transporte", "Fuel", 170, 240),
+                new Entry(18, "Lazer", "Dinner out", 140, 260, Chance: 0.7),
+                new Entry(25, "Health", "Pharmacy", 45, 130, Chance: 0.6),
+                new Entry(28, "Rendimento em Investimentos", "Tesouro Selic earnings", 38, 72, Income: true)
             },
             // Bruno
             new[]
             {
-                new Entry(5, "Salário", "Salário", 5400, 5400, Income: true),
-                new Entry(12, "Freelance", "Projeto freelance", 600, 1500, Income: true, Chance: 0.6),
-                new Entry(9, "Contas da casa", "Conta de luz", 170, 265),
-                new Entry(11, "Contas da casa", "Internet", 119.90m, 119.90m),
-                new Entry(16, "Contas da casa", "Conta de água", 85, 140),
+                new Entry(5, "Salário", "Salary", 5400, 5400, Income: true),
+                new Entry(12, "Freelance", "Freelance project", 600, 1500, Income: true, Chance: 0.6),
+                new Entry(9, "Utilities", "Electricity bill", 170, 265),
+                new Entry(11, "Utilities", "Internet", 119.90m, 119.90m),
+                new Entry(16, "Utilities", "Water bill", 85, 140),
                 new Entry(3, "Lazer", "Streaming", 55.90m, 55.90m),
-                new Entry(21, "Lazer", "Cinema", 60, 110, Chance: 0.5),
-                new Entry(7, "Alimentação", "Restaurante", 45, 120),
-                new Entry(14, "Alimentação", "Restaurante", 40, 95),
-                new Entry(24, "Alimentação", "Delivery", 55, 130),
-                new Entry(4, "Transporte", "Aplicativo de transporte", 18, 45),
-                new Entry(17, "Transporte", "Aplicativo de transporte", 18, 45),
-                new Entry(26, "Transporte", "Estacionamento", 25, 60, Chance: 0.6)
+                new Entry(21, "Lazer", "Movies", 60, 110, Chance: 0.5),
+                new Entry(7, "Alimentação", "Restaurant", 45, 120),
+                new Entry(14, "Alimentação", "Restaurant", 40, 95),
+                new Entry(24, "Alimentação", "Food delivery", 55, 130),
+                new Entry(4, "Transporte", "Ride-hailing", 18, 45),
+                new Entry(17, "Transporte", "Ride-hailing", 18, 45),
+                new Entry(26, "Transporte", "Parking", 25, 60, Chance: 0.6)
             },
             // Clara
             new[]
             {
-                new Entry(1, "Mesada", "Mesada", 400, 400, Income: true),
-                new Entry(2, "Transporte", "Recarga do cartão de ônibus", 120, 120),
-                new Entry(9, "Alimentação", "Lanche", 20, 45),
-                new Entry(19, "Alimentação", "Lanche", 18, 40),
-                new Entry(12, "Lazer", "Cinema com amigas", 35, 70, Chance: 0.6),
-                new Entry(23, "Lazer", "Livro", 40, 90, Chance: 0.5)
+                new Entry(1, "Allowance", "Allowance", 400, 400, Income: true),
+                new Entry(2, "Transporte", "Bus card top-up", 120, 120),
+                new Entry(9, "Alimentação", "Snack", 20, 45),
+                new Entry(19, "Alimentação", "Snack", 18, 40),
+                new Entry(12, "Lazer", "Movies with friends", 35, 70, Chance: 0.6),
+                new Entry(23, "Lazer", "Book", 40, 90, Chance: 0.5)
             }
         };
 

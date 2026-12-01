@@ -1,4 +1,5 @@
 using AutoMapper;
+using FamilyVaultApi.Common;
 using FamilyVaultApi.Data;
 using FamilyVaultApi.Data.Entities;
 using FamilyVaultApi.Models.Dto;
@@ -332,7 +333,7 @@ namespace FamilyVaultApi.Repositories.Repository
                     && d.Attempts >= maxAttempts)
                 .ExecuteUpdateAsync(s => s
                     .SetProperty(d => d.Status, InboundDocumentStatus.Failed)
-                    .SetProperty(d => d.FailureReason, "Não foi possível processar o documento.")
+                    .SetProperty(d => d.FailureReason, FailureReasons.GenericFailure)
                     .SetProperty(d => d.TemporaryContent, (byte[]?)null));
 
             if (failingScanIds.Count > 0)

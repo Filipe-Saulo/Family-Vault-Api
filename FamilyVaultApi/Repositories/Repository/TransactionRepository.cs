@@ -7,6 +7,7 @@ using FamilyVaultApi.Models.Dto.Requests.Transaction;
 using FamilyVaultApi.Models.Dto.Responses.TransactionResponse;
 using FamilyVaultApi.Models.Internal;
 using FamilyVaultApi.Repositories.IRepository;
+using FamilyVaultApi.Resources;
 using Microsoft.EntityFrameworkCore;
 
 
@@ -93,13 +94,13 @@ namespace FamilyVaultApi.Repositories.Repository
         {
             var entity = await _context.Transactions.FindAsync(id);
             if (entity == null)
-                throw new NotFoundException("Transação", id);
+                throw new NotFoundException(Messages.EntityTransaction, id);
 
             if (!await _context.Categories.AnyAsync(x => x.CategoryId == dto.CategoryId))
-                throw new NotFoundException("Categoria", dto.CategoryId);
+                throw new NotFoundException(Messages.EntityCategory, dto.CategoryId);
 
             if (!await _context.TransactionTypes.AnyAsync(x => x.TransactionTypeId == dto.TransactionTypeId))
-                throw new NotFoundException("Tipo de transação", dto.TransactionTypeId);
+                throw new NotFoundException(Messages.EntityTransactionType, dto.TransactionTypeId);
 
             entity.CategoryId = dto.CategoryId;
             entity.TransactionTypeId = dto.TransactionTypeId;
@@ -116,7 +117,7 @@ namespace FamilyVaultApi.Repositories.Repository
         {
             var entity = await _context.Transactions.FindAsync(id);
             if (entity == null)
-                throw new NotFoundException("Transação", id);
+                throw new NotFoundException(Messages.EntityTransaction, id);
 
             // fk_charges_transaction e fk_charges_possible_duplicate_transaction não têm SET NULL no banco (SQL Server):
             // zera as referências antes, na mesma transação

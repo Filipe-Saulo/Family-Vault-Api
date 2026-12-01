@@ -8,6 +8,7 @@ using FamilyVaultApi.Models.Internal;
 using FamilyVaultApi.Models.Internal.Enums;
 using FamilyVaultApi.Repositories.IRepository;
 using FamilyVaultApi.Services.IService;
+using FamilyVaultApi.Resources;
 using Microsoft.AspNetCore.Identity;
 using System.Security;
 using System.Security.Claims;
@@ -38,7 +39,7 @@ namespace FamilyVaultApi.Services.Service
             var errors = new List<IdentityError>();
 
             if (dto.Password != dto.PasswordConfirm)
-                errors.Add(new IdentityError { Code = "PasswordMismatch", Description = "As senhas não conferem." });
+                errors.Add(new IdentityError { Code = "PasswordMismatch", Description = Messages.PasswordsDoNotMatch });
 
             var account = new CreateAccountRequestDto
             {
@@ -56,16 +57,16 @@ namespace FamilyVaultApi.Services.Service
             if (dto.Role == "Administrator")
             {
                 if (!string.IsNullOrEmpty(dto.PhoneNumber))
-                    throw new BadRequestException("Administrador é cadastrado só com e-mail.");
+                    throw new BadRequestException(Messages.AdminEmailOnly);
 
                 if (string.IsNullOrEmpty(dto.Email))
-                    throw new BadRequestException("O e-mail é obrigatório para Administrator.");
+                    throw new BadRequestException(Messages.EmailRequiredForAdmin);
 
                 if (!EmailValidator.Validar(dto.Email))
-                    errors.Add(new IdentityError { Code = "InvalidEmail", Description = "E-mail inválido." });
+                    errors.Add(new IdentityError { Code = "InvalidEmail", Description = Messages.InvalidEmail });
 
                 if (await _accountRepository.EmailUserExistsAsync(dto.Email))
-                    errors.Add(new IdentityError { Code = "DuplicateEmail", Description = "E-mail já cadastrado." });
+                    errors.Add(new IdentityError { Code = "DuplicateEmail", Description = Messages.EmailAlreadyRegistered });
 
                 login = dto.Email;
 
@@ -75,19 +76,19 @@ namespace FamilyVaultApi.Services.Service
             else if (dto.Role == "User")
             {
                 if (string.IsNullOrEmpty(dto.PhoneNumber))
-                    throw new BadRequestException("O telefone é obrigatório para User.");
+                    throw new BadRequestException(Messages.PhoneRequiredForUser);
 
                 if (!_phoneNumberService.TryValidateAndFormat(dto.PhoneNumber, "BR", out var formatted))
-                    throw new BadRequestException("Telefone inválido.");
+                    throw new BadRequestException(Messages.InvalidPhone);
 
                 if (await _accountRepository.PhoneExistsAsync(formatted!))
-                    errors.Add(new IdentityError { Code = "DuplicatePhoneNumber", Description = "Número já cadastrado." });
+                    errors.Add(new IdentityError { Code = "DuplicatePhoneNumber", Description = Messages.PhoneAlreadyRegistered });
 
                 if (!string.IsNullOrEmpty(dto.Email) && !EmailValidator.Validar(dto.Email))
-                    errors.Add(new IdentityError { Code = "InvalidEmail", Description = "E-mail inválido." });
+                    errors.Add(new IdentityError { Code = "InvalidEmail", Description = Messages.InvalidEmail });
 
                 if (!string.IsNullOrEmpty(dto.Email) && await _accountRepository.EmailUserExistsAsync(dto.Email))
-                    errors.Add(new IdentityError { Code = "DuplicateEmail", Description = "E-mail já cadastrado." });
+                    errors.Add(new IdentityError { Code = "DuplicateEmail", Description = Messages.EmailAlreadyRegistered });
 
                 login = formatted!;
 
@@ -96,7 +97,7 @@ namespace FamilyVaultApi.Services.Service
             }
             else
             {
-                throw new BadRequestException("O papel deve ser Administrator ou User.");
+                throw new BadRequestException(Messages.RoleMustBeAdministratorOrUser);
             }
 
             if (errors.Any())
@@ -104,7 +105,7 @@ namespace FamilyVaultApi.Services.Service
 
             var created = await _identityService.FindByNameAsync(login);
             if (created == null)
-                throw new NotFoundException("Usuário", login);
+                throw new NotFoundException(Messages.EntityUser, login);
 
             return await _userRepository.GetByIdAsync(created.Id);
         }
@@ -126,7 +127,7 @@ namespace FamilyVaultApi.Services.Service
         {
             var currentUserId = userClaims?.FindFirst("uid")?.Value;
             if (string.IsNullOrWhiteSpace(currentUserId))
-                throw new UnauthorizedAccessException("Usuário não autenticado.");
+                throw new UnauthorizedAccessException(Messages.UserNotAuthenticated);
 
             return await _userRepository.GetByIdAsync(currentUserId);
         }
@@ -137,7 +138,7 @@ namespace FamilyVaultApi.Services.Service
                 throw new ArgumentNullException(nameof(dto));
 
             if (userClaims?.Identity?.IsAuthenticated != true)
-                throw new UnauthorizedAccessException("Usuário não autenticado.");
+                throw new UnauthorizedAccessException(Messages.UserNotAuthenticated);
 
             await EnsureCanModifyUserAsync(userId, userClaims);
 
@@ -147,12 +148,12 @@ namespace FamilyVaultApi.Services.Service
         public async Task DeleteUserAsync(string userId, ClaimsPrincipal userClaims)
         {
             if (userClaims?.Identity?.IsAuthenticated != true)
-                throw new UnauthorizedAccessException("Usuário não autenticado.");
+                throw new UnauthorizedAccessException(Messages.UserNotAuthenticated);
 
             await EnsureCanModifyUserAsync(userId, userClaims);
 
             if (await _userRepository.IsLastAdministratorAsync(userId))
-                throw new ConflictException("Não é possível excluir o último administrador.");
+                throw new ConflictException(Messages.CannotDeleteLastAdmin);
 
             await _userRepository.DeleteAsync(userId);
         }
@@ -163,14 +164,14 @@ namespace FamilyVaultApi.Services.Service
                 throw new ArgumentNullException(nameof(dto));
 
             if (dto.Role != "Administrator" && dto.Role != "User")
-                throw new BadRequestException("O papel deve ser Administrator ou User.");
+                throw new BadRequestException(Messages.RoleMustBeAdministratorOrUser);
 
             if (userClaims.FindFirst("uid")?.Value == userId)
-                throw new BadRequestException("Você não pode alterar o próprio papel.");
+                throw new BadRequestException(Messages.CannotChangeOwnRole);
 
             var user = await _identityService.FindByIdAsync(userId);
             if (user == null)
-                throw new NotFoundException("Usuário", userId);
+                throw new NotFoundException(Messages.EntityUser, userId);
 
             var (isAdmin, isUser) = await _identityService.GetRolesAsync(user);
             var toAdmin = dto.Role == "Administrator";
@@ -180,7 +181,7 @@ namespace FamilyVaultApi.Services.Service
                 return await _userRepository.GetByIdAsync(userId);
 
             if (isAdmin && await _userRepository.IsLastAdministratorAsync(userId))
-                throw new ConflictException("Não é possível rebaixar o último administrador.");
+                throw new ConflictException(Messages.CannotDemoteLastAdmin);
 
             string? newEmail = null;
             string? newPhone = null;
@@ -213,13 +214,13 @@ namespace FamilyVaultApi.Services.Service
             email = email?.Trim();
 
             if (string.IsNullOrEmpty(email))
-                throw new BadRequestException("O e-mail é obrigatório para Administrator.");
+                throw new BadRequestException(Messages.EmailRequiredForAdmin);
 
             if (!EmailValidator.Validar(email))
-                throw new BadRequestException("E-mail inválido.");
+                throw new BadRequestException(Messages.InvalidEmail);
 
             if (await _accountRepository.EmailUserExistsAsync(email))
-                throw new BadRequestException("E-mail já cadastrado.");
+                throw new BadRequestException(Messages.EmailAlreadyRegistered);
 
             return email;
         }
@@ -227,13 +228,13 @@ namespace FamilyVaultApi.Services.Service
         private async Task<string> ValidateNewPhoneAsync(string? phone)
         {
             if (string.IsNullOrEmpty(phone))
-                throw new BadRequestException("O telefone é obrigatório para User.");
+                throw new BadRequestException(Messages.PhoneRequiredForUser);
 
             if (!_phoneNumberService.TryValidateAndFormat(phone, "BR", out var formatted))
-                throw new BadRequestException("Telefone inválido.");
+                throw new BadRequestException(Messages.InvalidPhone);
 
             if (await _accountRepository.PhoneExistsAsync(formatted!))
-                throw new BadRequestException("Número já cadastrado.");
+                throw new BadRequestException(Messages.PhoneAlreadyRegistered);
 
             return formatted!;
         }
@@ -248,14 +249,14 @@ namespace FamilyVaultApi.Services.Service
 
             var hasManagePermission = userClaims.HasClaim(AppClaimTypes.Permission, nameof(PermissionCode.ManageUsers));
             if (!hasManagePermission || await _userRepository.IsAdministratorAsync(userId))
-                throw new SecurityException("Você não tem permissão para acessar este recurso.");
+                throw new SecurityException(Messages.ForbiddenResource);
         }
 
         public async Task<List<PermissionCode>> GetPermissionsAsync(string userId, ClaimsPrincipal? userClaims = null)
         {
             // Para a conta demo, usuário de fora da demo não existe
             if (userClaims.IsDemo() && !await _userRepository.IsDemoUserAsync(userId))
-                throw new NotFoundException("Usuário", userId);
+                throw new NotFoundException(Messages.EntityUser, userId);
 
             return await _userRepository.GetPermissionsAsync(userId);
         }
@@ -264,7 +265,7 @@ namespace FamilyVaultApi.Services.Service
         {
             // o JSON aceita qualquer número (ex.: 99); sem isso ele viraria claim
             if (!Enum.IsDefined(permission))
-                throw new BadRequestException("Permissão inválida.");
+                throw new BadRequestException(Messages.InvalidPermission);
 
             await _userRepository.GrantPermissionAsync(userId, permission);
         }

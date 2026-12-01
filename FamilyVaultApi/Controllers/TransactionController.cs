@@ -3,6 +3,7 @@ using FamilyVaultApi.Models.Dto.Requests.Transaction;
 using FamilyVaultApi.Models.Dto.Responses.TransactionResponse;
 using FamilyVaultApi.Models.Internal;
 using FamilyVaultApi.Services.IService;
+using FamilyVaultApi.Resources;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -41,7 +42,7 @@ namespace FamilyVaultApi.Controllers
         public async Task<ActionResult<ApiResponse<TransactionResponseDto>>> Put(int id, [FromBody] UpdateTransactionDto dto)
         {
             var result = await _transactionService.UpdateAsync(id, dto, User);
-            return Ok(ApiResponse<TransactionResponseDto>.Ok(result, "Transação atualizada"));
+            return Ok(ApiResponse<TransactionResponseDto>.Ok(result, Messages.TransactionUpdated));
         }
 
         [HttpDelete("{id:int}")]
@@ -49,7 +50,7 @@ namespace FamilyVaultApi.Controllers
         public async Task<ActionResult<ApiResponse<object>>> Delete(int id)
         {
             await _transactionService.DeleteAsync(id, User);
-            return Ok(ApiResponse<object>.Ok(null, "Transação removida"));
+            return Ok(ApiResponse<object>.Ok(null, Messages.TransactionRemoved));
         }
     }
 }

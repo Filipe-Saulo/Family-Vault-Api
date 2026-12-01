@@ -3,6 +3,7 @@ using FamilyVaultApi.Models.Dto.Requests.TransactionType;
 using FamilyVaultApi.Models.Dto.Responses.TransactionType;
 using FamilyVaultApi.Models.Internal.Enums;
 using FamilyVaultApi.Services.IService;
+using FamilyVaultApi.Resources;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -41,7 +42,7 @@ namespace FamilyVaultApi.Controllers
         public async Task<ActionResult<ApiResponse<TransactionTypeResponseDto>>> Put(int id, [FromBody] UpdateTransactionTypeDto dto)
         {
             var result = await _transactionTypeService.UpdateAsync(id, dto);
-            return Ok(ApiResponse<TransactionTypeResponseDto>.Ok(result, "TransactionType atualizado"));
+            return Ok(ApiResponse<TransactionTypeResponseDto>.Ok(result, Messages.TransactionTypeUpdated));
         }
     }
 }

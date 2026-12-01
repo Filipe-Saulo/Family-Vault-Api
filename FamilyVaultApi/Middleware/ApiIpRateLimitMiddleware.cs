@@ -1,3 +1,4 @@
+using FamilyVaultApi.Resources;
 using AspNetCoreRateLimit;
 using FamilyVaultApi.Common;
 using Microsoft.Extensions.Options;
@@ -26,7 +27,7 @@ namespace FamilyVaultApi.Middleware
             return ApiResponseWriter.WriteAsync(
                 httpContext,
                 StatusCodes.Status429TooManyRequests,
-                $"Muitas requisições. Tente novamente em {retryAfter} segundos.");
+                Messages.TooManyRequests(retryAfter));
         }
     }
 }

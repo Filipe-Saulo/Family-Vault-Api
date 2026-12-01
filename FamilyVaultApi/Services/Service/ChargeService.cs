@@ -1,3 +1,4 @@
+using FamilyVaultApi.Common;
 using FamilyVaultApi.Data.Entities;
 using FamilyVaultApi.Exceptions;
 using FamilyVaultApi.Models.Dto;
@@ -9,6 +10,7 @@ using FamilyVaultApi.Models.Internal;
 using FamilyVaultApi.Models.Internal.Enums;
 using FamilyVaultApi.Repositories.IRepository;
 using FamilyVaultApi.Services.IService;
+using FamilyVaultApi.Resources;
 using Microsoft.Extensions.Options;
 using System.Security;
 using System.Security.Claims;
@@ -44,14 +46,14 @@ namespace FamilyVaultApi.Services.Service
             var userId = GetCallerId(userClaims);
 
             if (content == null || content.Length == 0)
-                throw new BadRequestException("Envie um arquivo.");
+                throw new BadRequestException(Messages.SendAFile);
 
             if (content.Length > _options.MaxUploadBytes)
-                throw new BadRequestException($"O arquivo excede o tamanho máximo de {_options.MaxUploadBytes / (1024 * 1024)} MB.");
+                throw new BadRequestException(Messages.FileTooLarge(_options.MaxUploadBytes / (1024 * 1024)));
 
             // O tipo vem dos bytes iniciais, não do header enviado pelo cliente
             var contentType = DetectContentType(content)
-                ?? throw new BadRequestException("Tipo de arquivo não suportado. Envie um PDF, JPEG ou PNG.");
+                ?? throw new BadRequestException(Messages.UnsupportedFileType);
 
             var externalId = "upload:" + Convert.ToHexString(SHA256.HashData(content)).ToLowerInvariant();
 
@@ -69,7 +71,7 @@ namespace FamilyVaultApi.Services.Service
             var dayStart = new DateTime(now.Year, now.Month, now.Day, 0, 0, 0, DateTimeKind.Utc);
 
             if (await _repository.CountDocumentsCreatedSinceAsync(userId, dayStart) >= _options.DailyLimits.PerUser)
-                throw new TooManyRequestsException("Limite diário de documentos atingido. Tente novamente amanhã.");
+                throw new TooManyRequestsException(Messages.DailyDocumentLimitReached);
 
             var document = await _repository.AddDocumentAsync(new InboundDocument
             {
@@ -101,7 +103,7 @@ namespace FamilyVaultApi.Services.Service
             await EnsureOwnerAsync(id, userClaims);
 
             return await _repository.GetResponseByIdAsync(id)
-                ?? throw new NotFoundException("Conta", id);
+                ?? throw new NotFoundException(Messages.EntityCharge, id);
         }
 
         public async Task<PagedResult<ChargeFailureResponseDto>> GetFailuresAsync(PagedFilterDto query, ClaimsPrincipal userClaims)
@@ -138,7 +140,7 @@ namespace FamilyVaultApi.Services.Service
                 }, userClaims);
 
                 if (!await _repository.TryConfirmAsync(id, transaction.TransactionId))
-                    throw new ConflictException("Esta conta já foi confirmada ou descartada.");
+                    throw new ConflictException(Messages.ChargeAlreadyHandled);
             });
 
             return transaction!;
@@ -149,7 +151,7 @@ namespace FamilyVaultApi.Services.Service
             var ownerUserId = await EnsureOwnerAsync(id, userClaims);
 
             if (!await _repository.TryDismissAsync(id))
-                throw new ConflictException("Esta conta já foi confirmada ou descartada.");
+                throw new ConflictException(Messages.ChargeAlreadyHandled);
 
             // Só e-mail tem remetente; no upload, ignoreSender não tem efeito
             if (dto?.IgnoreSender == true)
@@ -171,14 +173,14 @@ namespace FamilyVaultApi.Services.Service
 
             // Conferido antes de baixar do Gmail; a reserva abaixo decide de verdade
             if (document.PasswordAttempts >= maxAttempts)
-                throw new TooManyRequestsException(PasswordAttemptsExhaustedMessage);
+                throw new TooManyRequestsException(Messages.PasswordAttemptsExhausted);
 
             var locked = await GetLockedContentAsync(document, cancellationToken);
 
             if (!await _repository.TryReservePasswordAttemptAsync(documentId, maxAttempts))
             {
                 await GetWaitingPasswordDocumentAsync(documentId, userClaims);
-                throw new TooManyRequestsException(PasswordAttemptsExhaustedMessage);
+                throw new TooManyRequestsException(Messages.PasswordAttemptsExhausted);
             }
 
             var unlocked = PdfUnlocker.TryUnlock(locked, dto.Password);
@@ -188,8 +190,8 @@ namespace FamilyVaultApi.Services.Service
                 var attempts = (await _repository.GetDocumentAsync(documentId))?.PasswordAttempts ?? maxAttempts;
                 var remaining = Math.Max(0, maxAttempts - attempts);
                 throw new BadRequestException(remaining > 0
-                    ? $"Senha incorreta. Restam {remaining} tentativa(s)."
-                    : "Senha incorreta. " + PasswordAttemptsExhaustedMessage);
+                    ? Messages.WrongPasswordAttemptsLeft(remaining)
+                    : Messages.WrongPasswordAttemptsExhausted);
             }
 
             // Antes de devolver à fila: se gravar falhar, o documento continua esperando a senha e a pessoa tenta de novo.
@@ -201,7 +203,7 @@ namespace FamilyVaultApi.Services.Service
             }
 
             if (!await _repository.TryRequeueUnlockedDocumentAsync(documentId, unlocked))
-                throw new ConflictException(NotWaitingPasswordMessage);
+                throw new ConflictException(Messages.DocumentNotWaitingPassword);
 
             return new ChargeUploadResponseDto { DocumentId = documentId };
         }
@@ -244,15 +246,13 @@ namespace FamilyVaultApi.Services.Service
                 };
 
                 if (!await _repository.TryCompleteManuallyAsync(documentId, charge))
-                    throw new ConflictException(NotWaitingPasswordMessage);
+                    throw new ConflictException(Messages.DocumentNotWaitingPassword);
             });
 
             return transaction!;
         }
 
-        private const string NotWaitingPasswordMessage = "Este documento não está esperando a senha.";
-        private const string PasswordAttemptsExhaustedMessage = "Limite de tentativas de senha atingido. Informe o valor da conta.";
-        private const string EmailGoneReason = "O e-mail não está mais disponível no Gmail.";
+        private const string EmailGoneReason = FailureReasons.EmailGone;
 
         // Documento é pessoal como a charge: nem o Administrator mexe no de outra pessoa
         private async Task<InboundDocument> GetWaitingPasswordDocumentAsync(int documentId, ClaimsPrincipal userClaims)
@@ -260,13 +260,13 @@ namespace FamilyVaultApi.Services.Service
             var callerId = GetCallerId(userClaims);
 
             var document = await _repository.GetDocumentAsync(documentId)
-                ?? throw new NotFoundException("Documento", documentId);
+                ?? throw new NotFoundException(Messages.EntityDocument, documentId);
 
             if (document.UserId != callerId)
-                throw new SecurityException("Você não tem permissão para acessar este documento.");
+                throw new SecurityException(Messages.NoPermissionDocument);
 
             if (document.Status != InboundDocumentStatus.PasswordRequired)
-                throw new ConflictException(NotWaitingPasswordMessage);
+                throw new ConflictException(Messages.DocumentNotWaitingPassword);
 
             return document;
         }
@@ -277,10 +277,10 @@ namespace FamilyVaultApi.Services.Service
             if (document.Source == InboundDocumentSource.Upload)
                 return document.TemporaryContent is { Length: > 0 } content
                     ? content
-                    : throw new ConflictException("O arquivo não está mais disponível. Envie o PDF de novo.");
+                    : throw new ConflictException(Messages.FileNoLongerAvailable);
 
             if (_gmailFetcher == null)
-                throw new BadRequestException("A integração com o Gmail não está configurada.");
+                throw new BadRequestException(Messages.GmailNotConfigured);
 
             try
             {
@@ -288,12 +288,12 @@ namespace FamilyVaultApi.Services.Service
             }
             catch (GmailAccessRevokedException)
             {
-                throw new BadRequestException("Reconecte o Gmail para informar a senha.");
+                throw new BadRequestException(Messages.ReconnectGmailForPassword);
             }
             catch (GmailMessageNotFoundException)
             {
                 await _repository.CompleteDocumentAsync(document.InboundDocumentId, InboundDocumentStatus.Failed, EmailGoneReason, null);
-                throw new ConflictException(EmailGoneReason);
+                throw new ConflictException(Messages.EmailNoLongerAvailable);
             }
         }
 
@@ -304,10 +304,10 @@ namespace FamilyVaultApi.Services.Service
 
             var ownerUserId = await _repository.GetOwnerUserIdAsync(chargeId);
             if (ownerUserId == null)
-                throw new NotFoundException("Conta", chargeId);
+                throw new NotFoundException(Messages.EntityCharge, chargeId);
 
             if (ownerUserId != callerId)
-                throw new SecurityException("Você não tem permissão para acessar esta conta.");
+                throw new SecurityException(Messages.NoPermissionCharge);
 
             return ownerUserId;
         }
@@ -315,17 +315,17 @@ namespace FamilyVaultApi.Services.Service
         private async Task EnsurePendingReviewAsync(int chargeId)
         {
             var charge = await _repository.GetResponseByIdAsync(chargeId)
-                ?? throw new NotFoundException("Conta", chargeId);
+                ?? throw new NotFoundException(Messages.EntityCharge, chargeId);
 
             if (charge.Status != nameof(ChargeStatus.PendingReview))
-                throw new ConflictException("Esta conta já foi confirmada ou descartada.");
+                throw new ConflictException(Messages.ChargeAlreadyHandled);
         }
 
         private static string GetCallerId(ClaimsPrincipal userClaims)
         {
             var callerId = userClaims.FindFirst("uid")?.Value;
             if (string.IsNullOrEmpty(callerId))
-                throw new SecurityException("Você não tem permissão para acessar contas.");
+                throw new SecurityException(Messages.NoPermissionCharges);
 
             return callerId;
         }

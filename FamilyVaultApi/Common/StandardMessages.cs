@@ -1,23 +1,23 @@
-﻿using System.Net;
+using FamilyVaultApi.Resources;
+using System.Net;
 
 namespace FamilyVaultApi.Common
 {
+    // Textos padrão por status, no idioma da requisição (a busca roda a cada chamada, com a CurrentUICulture do momento)
     public static class StandardMessages
     {
-        private static readonly Dictionary<HttpStatusCode, string> Messages = new()
-    {
-        { HttpStatusCode.OK, "Requisição bem-sucedida." },
-        { HttpStatusCode.Created, "Recurso criado com sucesso." },
-        { HttpStatusCode.Accepted, "Requisição aceita para processamento." },
-        { HttpStatusCode.NoContent, "Requisição bem-sucedida, mas sem conteúdo de retorno." },
-        { HttpStatusCode.BadRequest, "Requisição inválida." },
-        { HttpStatusCode.NotFound, "Recurso não encontrado." },
-        { HttpStatusCode.InternalServerError, "Erro interno do servidor." },
-    };
+        public static string Get(HttpStatusCode statusCode) => statusCode switch
+        {
+            HttpStatusCode.OK => Messages.RequestSucceeded,
+            HttpStatusCode.Created => Messages.ResourceCreated,
+            HttpStatusCode.Accepted => Messages.RequestAccepted,
+            HttpStatusCode.NoContent => Messages.RequestSucceededNoContent,
+            HttpStatusCode.BadRequest => Messages.InvalidRequest,
+            HttpStatusCode.NotFound => Messages.ResourceNotFound,
+            HttpStatusCode.InternalServerError => Messages.InternalServerError,
+            _ => Messages.DefaultResponse
+        };
 
-        public static string Get(HttpStatusCode statusCode)
-            => Messages.TryGetValue(statusCode, out var msg) ? msg : "Resposta padrão.";
-
-        public static string NullBody => "O corpo da requisição não pode ser nulo.";
+        public static string NullBody => Messages.NullBody;
     }
 }

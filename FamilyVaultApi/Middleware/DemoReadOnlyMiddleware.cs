@@ -1,4 +1,5 @@
 using FamilyVaultApi.Common;
+using FamilyVaultApi.Resources;
 
 namespace FamilyVaultApi.Middleware
 {
@@ -6,7 +7,7 @@ namespace FamilyVaultApi.Middleware
     // responde 403. Fica depois do UseAuthentication, para enxergar a claim do JWT.
     public class DemoReadOnlyMiddleware
     {
-        public const string Message = "Conta demo é somente leitura.";
+        public static string Message => Messages.DemoReadOnly;
 
         // Rotas de sessão continuam liberadas, para entrar, renovar e sair
         private static readonly string[] AllowedPaths =

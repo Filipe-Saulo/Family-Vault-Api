@@ -3,6 +3,7 @@ using FamilyVaultApi.Models.Dto.Requests.CategoryPurpose;
 using FamilyVaultApi.Models.Dto.Responses.CategoryPurpose;
 using FamilyVaultApi.Models.Internal.Enums;
 using FamilyVaultApi.Services.IService;
+using FamilyVaultApi.Resources;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -41,7 +42,7 @@ namespace FamilyVaultApi.Controllers
         public async Task<ActionResult<ApiResponse<CategoryPurposeResponseDto>>> Put(int id, [FromBody] UpdateCategoryPurposeDto dto)
         {
             var result = await _categoryPurposeService.UpdateAsync(id, dto);
-            return Ok(ApiResponse<CategoryPurposeResponseDto>.Ok(result, "CategoryPurpose atualizado"));
+            return Ok(ApiResponse<CategoryPurposeResponseDto>.Ok(result, Messages.CategoryPurposeUpdated));
         }
     }
 }

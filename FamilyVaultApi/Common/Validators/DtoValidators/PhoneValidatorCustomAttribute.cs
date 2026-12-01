@@ -1,3 +1,4 @@
+using FamilyVaultApi.Resources;
 using System.ComponentModel.DataAnnotations;
 using System.Text.RegularExpressions;
 
@@ -7,10 +8,9 @@ namespace FamilyVaultApi.Common.Validators.DtoValidators
     {
         private static readonly Regex ShapeRegex = new(@"^[\d+()\-\s]{8,17}$", RegexOptions.Compiled);
 
-        // Mensagem fixa no construtor: a instância do atributo é compartilhada entre requisições.
-        public PhoneValidatorCustomAttribute() : base("Número de telefone inválido.")
-        {
-        }
+        // A instância do atributo é compartilhada entre requisições: a mensagem é lida a cada validação,
+        // no idioma da requisição, e não fixada no construtor.
+        public override string FormatErrorMessage(string name) => Messages.PhoneNumberInvalid;
 
         public override bool IsValid(object? value)
         {

@@ -6,6 +6,7 @@ using FamilyVaultApi.Models.Internal;
 using FamilyVaultApi.Models.Internal.Enums;
 using FamilyVaultApi.Repositories.IRepository;
 using FamilyVaultApi.Services.IService;
+using FamilyVaultApi.Resources;
 using System.Security;
 using System.Security.Claims;
 
@@ -59,7 +60,7 @@ namespace FamilyVaultApi.Services.Service
             var info = await EnsureCanModifyCategoryAsync(id, userClaims);
 
             if (dto.CategoryPurposeId != info.CategoryPurposeId && await _categoryRepository.CountTransactionsAsync(id) > 0)
-                throw new ConflictException("Não é possível trocar a finalidade de uma categoria em uso.");
+                throw new ConflictException(Messages.CannotChangePurposeInUse);
 
             await EnsureDescriptionIsFreeAsync(dto.Description, info.UserId, id);
 
@@ -74,7 +75,7 @@ namespace FamilyVaultApi.Services.Service
 
             var inUse = await _categoryRepository.CountTransactionsAsync(id);
             if (inUse > 0)
-                throw new ConflictException($"Categoria em uso por {inUse} transação(ões).");
+                throw new ConflictException(Messages.CategoryInUse(inUse));
 
             await _categoryRepository.DeleteAsync(id);
         }
@@ -83,7 +84,7 @@ namespace FamilyVaultApi.Services.Service
         {
             var callerId = userClaims.FindFirst("uid")?.Value;
             if (string.IsNullOrEmpty(callerId))
-                throw new SecurityException("Você não tem permissão para acessar categorias.");
+                throw new SecurityException(Messages.NoPermissionCategories);
 
             return callerId;
         }
@@ -98,14 +99,14 @@ namespace FamilyVaultApi.Services.Service
         private async Task EnsureDescriptionIsFreeAsync(string description, string? ownerUserId, int? ignoreCategoryId)
         {
             if (await _categoryRepository.DescriptionExistsAsync(description, ownerUserId, ignoreCategoryId))
-                throw new ConflictException($"Já existe uma categoria chamada \"{description.Trim()}\".");
+                throw new ConflictException(Messages.CategoryAlreadyExists(description.Trim()));
         }
 
         private async Task<CategoryAccessInfo> EnsureCanModifyCategoryAsync(int categoryId, ClaimsPrincipal userClaims)
         {
             var info = await _categoryRepository.GetAccessInfoAsync(categoryId);
             if (info == null)
-                throw new NotFoundException("Categoria", categoryId);
+                throw new NotFoundException(Messages.EntityCategory, categoryId);
 
             var canManageAny = userClaims.IsInRole("Administrator")
                 || userClaims.HasClaim(AppClaimTypes.Permission, nameof(PermissionCode.ManageCategories));
@@ -113,12 +114,12 @@ namespace FamilyVaultApi.Services.Service
             if (info.UserId == null)
             {
                 if (!canManageAny)
-                    throw new SecurityException("Você não tem permissão para alterar esta categoria.");
+                    throw new SecurityException(Messages.NoPermissionEditCategory);
             }
             else if (!canManageAny && info.UserId != userClaims.FindFirst("uid")?.Value)
             {
                 // Categoria pessoal de outro usuário: 404 para não revelar que existe
-                throw new NotFoundException("Categoria", categoryId);
+                throw new NotFoundException(Messages.EntityCategory, categoryId);
             }
 
             return info;

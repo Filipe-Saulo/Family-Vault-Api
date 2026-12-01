@@ -1,6 +1,7 @@
 using FamilyVaultApi.Common;
 using FamilyVaultApi.Models.Dto.Requests.Account;
 using FamilyVaultApi.Services.IService;
+using FamilyVaultApi.Resources;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -22,14 +23,14 @@ namespace FamilyVaultApi.Controllers
         {
             await _passwordService.ForgotPasswordAsync(dto);
             return StatusCode(StatusCodes.Status202Accepted,
-                ApiResponse<object>.Accepted("Se o telefone ou e-mail estiver cadastrado, enviaremos um código."));
+                ApiResponse<object>.Accepted(Messages.ResetCodeAccepted));
         }
 
         [HttpPost("reset")]
         public async Task<ActionResult<ApiResponse<object>>> Reset([FromBody] ResetPasswordWithCodeRequestDto dto)
         {
             await _passwordService.ResetPasswordAsync(dto);
-            return Ok(ApiResponse<object>.Ok(null, "Senha alterada com sucesso."));
+            return Ok(ApiResponse<object>.Ok(null, Messages.PasswordChanged));
         }
 
         [HttpPost("change")]
@@ -37,7 +38,7 @@ namespace FamilyVaultApi.Controllers
         public async Task<ActionResult<ApiResponse<object>>> Change([FromBody] ChangePasswordRequestDto dto)
         {
             await _passwordService.ChangePasswordAsync(dto, User);
-            return Ok(ApiResponse<object>.Ok(null, "Senha alterada com sucesso. Faça login novamente."));
+            return Ok(ApiResponse<object>.Ok(null, Messages.PasswordChangedSignInAgain));
         }
     }
 }
