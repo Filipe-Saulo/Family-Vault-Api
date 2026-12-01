@@ -2,6 +2,7 @@ using FamilyVaultApi.Data.Entities;
 using FamilyVaultApi.Models.Dto;
 using FamilyVaultApi.Models.Dto.Requests.Charge;
 using FamilyVaultApi.Models.Dto.Responses.Charge;
+using FamilyVaultApi.Models.Dto.Responses.TransactionResponse;
 using FamilyVaultApi.Models.Internal;
 using FamilyVaultApi.Models.Internal.Enums;
 
@@ -26,6 +27,13 @@ namespace FamilyVaultApi.Repositories.IRepository
         Task ExecuteInTransactionAsync(Func<Task> action);
         Task<bool> TryConfirmAsync(int chargeId, int transactionId);
         Task<bool> TryDismissAsync(int chargeId);
+        // Categoria de despesa com esse nome (trim, sem diferenciar maiúsculas) entre as que o usuário enxerga; cria a pessoal se não houver.
+        // Roda dentro de ExecuteInTransactionAsync; nome já usado por categoria de receita: ConflictException
+        Task<int> GetOrCreateExpenseCategoryAsync(string userId, string name);
+        // Despesa (null se não existe ou não é de despesa) com a mesma projeção da listagem
+        Task<TransactionResponseDto?> GetExpenseTransactionAsync(int transactionId);
+        // Candidatas à duplicata: despesas do usuário e outras contas pendentes, mesmo valor e mês de vencimento
+        Task<List<ChargeDuplicateCandidate>> GetDuplicateCandidatesAsync(string userId, int chargeId, decimal amount, DateTime dueDate);
 
         // Worker
         Task<int> CountDocumentsStartedSinceAsync(DateTime since);
@@ -42,7 +50,7 @@ namespace FamilyVaultApi.Repositories.IRepository
         Task<string?> GetNextUserNeedingCategorySuggestionAsync();
         Task<List<ChargeSuggestionItem>> GetChargesNeedingCategorySuggestionAsync(string userId, int take);
         // Grava as sugestões só onde a conta segue pendente e sem sugestão, e tira a marca de todas as contas enviadas
-        Task ApplyCategorySuggestionsAsync(IReadOnlyCollection<int> chargeIds, IReadOnlyDictionary<int, int> suggestions);
+        Task ApplyCategorySuggestionsAsync(IReadOnlyCollection<int> chargeIds, IReadOnlyDictionary<int, ChargeCategorySuggestion> suggestions);
         Task<bool> UserHasChargeWithBarcodeAsync(string userId, string barcode);
         // Outro anexo do mesmo e-mail já virou conta, pelo arquivo ou pelo corpo (ExternalId com o prefixo da mensagem)
         Task<bool> MessageHasChargeAsync(string userId, string messagePrefix);

@@ -1,13 +1,17 @@
 using AutoMapper;
+using AutoMapper.QueryableExtensions;
 using FamilyVaultApi.Common;
 using FamilyVaultApi.Data;
 using FamilyVaultApi.Data.Entities;
 using FamilyVaultApi.Models.Dto;
 using FamilyVaultApi.Models.Dto.Requests.Charge;
+using FamilyVaultApi.Exceptions;
 using FamilyVaultApi.Models.Dto.Responses.Charge;
+using FamilyVaultApi.Models.Dto.Responses.TransactionResponse;
 using FamilyVaultApi.Models.Internal;
 using FamilyVaultApi.Models.Internal.Enums;
 using FamilyVaultApi.Repositories.IRepository;
+using FamilyVaultApi.Resources;
 using Microsoft.EntityFrameworkCore;
 
 namespace FamilyVaultApi.Repositories.Repository
@@ -202,6 +206,93 @@ namespace FamilyVaultApi.Repositories.Repository
             return rows > 0;
         }
 
+        public async Task<int> GetOrCreateExpenseCategoryAsync(string userId, string name)
+        {
+            var trimmed = name.Trim();
+            var lower = trimmed.ToLower();
+
+            var existing = await _context.Categories
+                .Where(c => (c.UserId == null || c.UserId == userId) && c.Description.Trim().ToLower() == lower)
+                .Select(c => new { c.CategoryId, PurposeCode = c.Purpose.Code })
+                .FirstOrDefaultAsync();
+
+            if (existing != null)
+            {
+                if (existing.PurposeCode != "expense")
+                    throw new ConflictException(Messages.CategoryAlreadyExists(trimmed));
+
+                return existing.CategoryId;
+            }
+
+            var purposeId = await _context.CategoryPurposes
+                .Where(p => p.Code == "expense")
+                .Select(p => p.CategoryPurposeId)
+                .FirstAsync();
+
+            var category = new Category
+            {
+                Description = trimmed,
+                CategoryPurposeId = purposeId,
+                UserId = userId,
+                CreatedAt = DateTime.UtcNow
+            };
+            _context.Categories.Add(category);
+            await _context.SaveChangesAsync();
+
+            // As outras contas do usuário que sugeriam este mesmo nome passam a sugerir a categoria criada
+            await _context.Charges
+                .Where(c => c.UserId == userId && c.Status == ChargeStatus.PendingReview && c.SuggestedCategoryId == null
+                    && ((c.SuggestedNewCategoryNamePt != null && c.SuggestedNewCategoryNamePt.Trim().ToLower() == lower)
+                        || (c.SuggestedNewCategoryNameEn != null && c.SuggestedNewCategoryNameEn.Trim().ToLower() == lower)))
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(c => c.SuggestedCategoryId, (int?)category.CategoryId)
+                    .SetProperty(c => c.SuggestedNewCategoryNamePt, (string?)null)
+                    .SetProperty(c => c.SuggestedNewCategoryNameEn, (string?)null));
+
+            return category.CategoryId;
+        }
+
+        public async Task<TransactionResponseDto?> GetExpenseTransactionAsync(int transactionId)
+        {
+            return await _context.Transactions
+                .AsNoTracking()
+                .Where(t => t.TransactionId == transactionId && t.TransactionType.Code == "expense")
+                .ProjectTo<TransactionResponseDto>(_mapper.ConfigurationProvider)
+                .FirstOrDefaultAsync();
+        }
+
+        public async Task<List<ChargeDuplicateCandidate>> GetDuplicateCandidatesAsync(string userId, int chargeId, decimal amount, DateTime dueDate)
+        {
+            var from = new DateTime(dueDate.Year, dueDate.Month, 1);
+            var to = from.AddMonths(1);
+
+            var transactions = await _context.Transactions
+                .AsNoTracking()
+                .Where(t => t.UserId == userId
+                    && t.TransactionType.Code == "expense"
+                    && t.Amount == amount
+                    && t.TransactionDate >= from
+                    && t.TransactionDate < to)
+                .Select(t => new { t.TransactionId, t.Description, t.Amount, t.TransactionDate })
+                .ToListAsync();
+
+            var charges = await _context.Charges
+                .AsNoTracking()
+                .Where(c => c.UserId == userId
+                    && c.ChargeId != chargeId
+                    && c.Status == ChargeStatus.PendingReview
+                    && c.Amount == amount
+                    && c.DueDate >= from
+                    && c.DueDate < to)
+                .Select(c => new { c.ChargeId, c.Description, c.Issuer, c.Amount, c.DueDate })
+                .ToListAsync();
+
+            return transactions
+                .Select(t => new ChargeDuplicateCandidate("Transaction", t.TransactionId, t.Description, null, t.Amount, t.TransactionDate))
+                .Concat(charges.Select(c => new ChargeDuplicateCandidate("Charge", c.ChargeId, c.Description, c.Issuer, c.Amount!.Value, c.DueDate!.Value)))
+                .ToList();
+        }
+
         public async Task<int> CountDocumentsStartedSinceAsync(DateTime since)
         {
             return await _context.InboundDocuments.CountAsync(d => d.ProcessingStartedAt >= since);
@@ -360,7 +451,8 @@ namespace FamilyVaultApi.Repositories.Repository
         {
             // Mesmo filtro da leitura das contas: uma marca que sobrou em conta já decidida não pode travar a fila
             return await _context.Charges
-                .Where(c => c.NeedsCategorySuggestion && c.Status == ChargeStatus.PendingReview && c.SuggestedCategoryId == null)
+                .Where(c => c.NeedsCategorySuggestion && c.Status == ChargeStatus.PendingReview && c.SuggestedCategoryId == null
+                    && c.SuggestedNewCategoryNamePt == null)
                 .OrderBy(c => c.ChargeId)
                 .Select(c => c.UserId)
                 .FirstOrDefaultAsync();
@@ -372,25 +464,33 @@ namespace FamilyVaultApi.Repositories.Repository
                 .AsNoTracking()
                 .Where(c => c.UserId == userId && c.NeedsCategorySuggestion)
                 // Confirmada, descartada ou já sugerida depois da marca: não vai à IA (a marca sai no Apply)
-                .Where(c => c.Status == ChargeStatus.PendingReview && c.SuggestedCategoryId == null)
+                .Where(c => c.Status == ChargeStatus.PendingReview && c.SuggestedCategoryId == null && c.SuggestedNewCategoryNamePt == null)
                 .OrderBy(c => c.ChargeId)
                 .Take(take)
                 .Select(c => new ChargeSuggestionItem(c.ChargeId, c.Issuer, c.Description, c.Amount))
                 .ToListAsync();
         }
 
-        public async Task ApplyCategorySuggestionsAsync(IReadOnlyCollection<int> chargeIds, IReadOnlyDictionary<int, int> suggestions)
+        public async Task ApplyCategorySuggestionsAsync(IReadOnlyCollection<int> chargeIds, IReadOnlyDictionary<int, ChargeCategorySuggestion> suggestions)
         {
             // A marca sai antes: uma falha ao gravar (ex.: categoria apagada no meio) não pode trazer as contas de volta à IA
             await _context.Charges
                 .Where(c => chargeIds.Contains(c.ChargeId))
                 .ExecuteUpdateAsync(s => s.SetProperty(c => c.NeedsCategorySuggestion, false));
 
-            foreach (var (chargeId, categoryId) in suggestions)
+            foreach (var (chargeId, suggestion) in suggestions)
             {
+                var categoryId = suggestion.CategoryId;
+                var namePt = suggestion.NewNamePt;
+                var nameEn = suggestion.NewNameEn;
+
                 await _context.Charges
-                    .Where(c => c.ChargeId == chargeId && c.Status == ChargeStatus.PendingReview && c.SuggestedCategoryId == null)
-                    .ExecuteUpdateAsync(s => s.SetProperty(c => c.SuggestedCategoryId, (int?)categoryId));
+                    .Where(c => c.ChargeId == chargeId && c.Status == ChargeStatus.PendingReview
+                        && c.SuggestedCategoryId == null && c.SuggestedNewCategoryNamePt == null)
+                    .ExecuteUpdateAsync(s => s
+                        .SetProperty(c => c.SuggestedCategoryId, categoryId)
+                        .SetProperty(c => c.SuggestedNewCategoryNamePt, namePt)
+                        .SetProperty(c => c.SuggestedNewCategoryNameEn, nameEn));
             }
         }
 

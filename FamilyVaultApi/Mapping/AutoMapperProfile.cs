@@ -1,5 +1,6 @@
 ﻿using FamilyVaultApi.Common;
 using AutoMapper;
+using System.Globalization;
 using FamilyVaultApi.Data.Entities;
 using FamilyVaultApi.Models.Dto.Requests.Category;
 using FamilyVaultApi.Models.Dto.Responses.Charge;
@@ -77,7 +78,12 @@ namespace FamilyVaultApi.Mapping
                 .ForMember(d => d.DocumentId, opt => opt.MapFrom(src => src.InboundDocumentId))
                 .ForMember(d => d.Source, opt => opt.MapFrom(src => src.InboundDocument.Source.ToString()))
                 .ForMember(d => d.Status, opt => opt.MapFrom(src => src.Status.ToString()))
-                .ForMember(d => d.ExtractionSource, opt => opt.MapFrom(src => src.ExtractionSource.ToString()));
+                .ForMember(d => d.ExtractionSource, opt => opt.MapFrom(src => src.ExtractionSource.ToString()))
+                // Em inglês quando a requisição é en*, senão em português; sem o inglês, cai no português
+                .ForMember(d => d.SuggestedNewCategoryName, opt => opt.MapFrom(src =>
+                    CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "en" && !string.IsNullOrWhiteSpace(src.SuggestedNewCategoryNameEn)
+                        ? src.SuggestedNewCategoryNameEn
+                        : src.SuggestedNewCategoryNamePt));
 
             CreateMap<InboundDocument, ChargeFailureResponseDto>()
                 .ForMember(d => d.DocumentId, opt => opt.MapFrom(src => src.InboundDocumentId))

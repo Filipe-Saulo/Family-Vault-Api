@@ -389,5 +389,13 @@ namespace FamilyVaultApi.Resources
         public static string PhoneNumberRequired => Get(nameof(PhoneNumberRequired));
 
         public static string PhoneNumberInvalid => Get(nameof(PhoneNumberInvalid));
+
+        public static string CategoryIdOrNewNameRequired => Get(nameof(CategoryIdOrNewNameRequired));
+
+        public static string UseExistingTargetRequired => Get(nameof(UseExistingTargetRequired));
+
+        public static string ChargeNotUsableAsExisting => Get(nameof(ChargeNotUsableAsExisting));
+
+        public static string CannotUseSameCharge => Get(nameof(CannotUseSameCharge));
     }
 }

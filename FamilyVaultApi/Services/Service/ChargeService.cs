@@ -14,7 +14,9 @@ using FamilyVaultApi.Resources;
 using Microsoft.Extensions.Options;
 using System.Security;
 using System.Security.Claims;
+using System.Globalization;
 using System.Security.Cryptography;
+using System.Text;
 
 namespace FamilyVaultApi.Services.Service
 {
@@ -121,29 +123,154 @@ namespace FamilyVaultApi.Services.Service
             if (dto == null)
                 throw new ArgumentNullException(nameof(dto));
 
+            // Exatamente um: a categoria existente ou o nome de uma nova
+            var hasNewName = !string.IsNullOrWhiteSpace(dto.NewCategoryName);
+            if (dto.CategoryId.HasValue == hasNewName)
+                throw new BadRequestException(Messages.CategoryIdOrNewNameRequired);
+
             var ownerUserId = await EnsureOwnerAsync(id, userClaims);
             await EnsurePendingReviewAsync(id);
 
             TransactionResponseDto? transaction = null;
 
-            // Despesa e charge Confirmed na mesma transação de banco; se outro confirmou antes, desfaz tudo
+            // Categoria nova (se houver), despesa e charge Confirmed na mesma transação de banco; se outro confirmou antes, desfaz tudo
             await _repository.ExecuteInTransactionAsync(async () =>
             {
-                transaction = await _transactionService.CreateAsync(new CreateTransactionDto
-                {
-                    UserId = ownerUserId,
-                    CategoryId = dto.CategoryId,
-                    TransactionTypeId = (int)TransactionTypeCode.Expense,
-                    Description = dto.Description,
-                    Amount = dto.Amount,
-                    TransactionDate = dto.DueDate!.Value
-                }, userClaims);
+                transaction = await CreateExpenseAsync(ownerUserId, dto.Description, dto.Amount, dto.DueDate!.Value, dto.CategoryId, dto.NewCategoryName, userClaims);
 
                 if (!await _repository.TryConfirmAsync(id, transaction.TransactionId))
                     throw new ConflictException(Messages.ChargeAlreadyHandled);
             });
 
             return transaction!;
+        }
+
+        // Despesas e contas pendentes parecidas com esta (mesmo valor, mês de vencimento e nome), para avisar antes de aprovar
+        public async Task<ChargeDuplicateCheckResponseDto> CheckDuplicateAsync(int id, ClaimsPrincipal userClaims)
+        {
+            var ownerUserId = await EnsureOwnerAsync(id, userClaims);
+
+            var charge = await _repository.GetResponseByIdAsync(id)
+                ?? throw new NotFoundException(Messages.EntityCharge, id);
+
+            var response = new ChargeDuplicateCheckResponseDto();
+            if (charge.Amount is not decimal amount || charge.DueDate is not DateTime dueDate)
+                return response;
+
+            var names = new[] { charge.Description, charge.Issuer }.Where(n => !string.IsNullOrWhiteSpace(n)).Select(n => n!).ToList();
+            if (names.Count == 0)
+                return response;
+
+            var candidates = await _repository.GetDuplicateCandidatesAsync(ownerUserId, id, amount, dueDate);
+
+            response.Matches = candidates
+                .Where(c => new[] { c.Description, c.Issuer }
+                    .Where(n => !string.IsNullOrWhiteSpace(n))
+                    .Any(other => names.Any(own => NamesSimilar(own, other!))))
+                .OrderBy(c => Math.Abs((c.Date.Date - dueDate.Date).TotalDays))
+                .ThenBy(c => c.Kind)
+                .ThenBy(c => c.Id)
+                .Select(c => new ChargeDuplicateMatchDto
+                {
+                    Kind = c.Kind,
+                    Id = c.Id,
+                    Description = c.Description ?? c.Issuer,
+                    Amount = c.Amount,
+                    Date = c.Date
+                })
+                .ToList();
+
+            return response;
+        }
+
+        // Aprovar usando uma despesa existente (sem criar outra) ou confirmando a outra conta pendente, que dá a despesa a esta também
+        public async Task<TransactionResponseDto> UseExistingAsync(int id, UseExistingChargeDto dto, ClaimsPrincipal userClaims)
+        {
+            if (dto == null)
+                throw new ArgumentNullException(nameof(dto));
+
+            if (dto.TransactionId.HasValue == dto.ChargeId.HasValue)
+                throw new BadRequestException(Messages.UseExistingTargetRequired);
+
+            var ownerUserId = await EnsureOwnerAsync(id, userClaims);
+            await EnsurePendingReviewAsync(id);
+
+            TransactionResponseDto? transaction = null;
+
+            if (dto.TransactionId.HasValue)
+            {
+                var existing = await _repository.GetExpenseTransactionAsync(dto.TransactionId.Value)
+                    ?? throw new NotFoundException(Messages.EntityTransaction, dto.TransactionId.Value);
+
+                if (existing.UserId != ownerUserId)
+                    throw new SecurityException(Messages.NoPermissionCharge);
+
+                if (!await _repository.TryConfirmAsync(id, existing.TransactionId))
+                    throw new ConflictException(Messages.ChargeAlreadyHandled);
+
+                return existing;
+            }
+
+            var otherId = dto.ChargeId!.Value;
+            if (otherId == id)
+                throw new BadRequestException(Messages.CannotUseSameCharge);
+
+            await EnsureOwnerAsync(otherId, userClaims);
+            var other = await _repository.GetResponseByIdAsync(otherId)
+                ?? throw new NotFoundException(Messages.EntityCharge, otherId);
+
+            if (other.Status != nameof(ChargeStatus.PendingReview))
+                throw new ConflictException(Messages.ChargeAlreadyHandled);
+
+            if (string.IsNullOrWhiteSpace(other.Description) || other.Amount is not > 0 || other.DueDate == null
+                || (other.SuggestedCategoryId == null && string.IsNullOrWhiteSpace(other.SuggestedNewCategoryName)))
+                throw new BadRequestException(Messages.ChargeNotUsableAsExisting);
+
+            await _repository.ExecuteInTransactionAsync(async () =>
+            {
+                transaction = await CreateExpenseAsync(ownerUserId, other.Description!, other.Amount.Value, other.DueDate.Value,
+                    other.SuggestedCategoryId, other.SuggestedCategoryId == null ? other.SuggestedNewCategoryName : null, userClaims);
+
+                if (!await _repository.TryConfirmAsync(otherId, transaction.TransactionId)
+                    || !await _repository.TryConfirmAsync(id, transaction.TransactionId))
+                    throw new ConflictException(Messages.ChargeAlreadyHandled);
+            });
+
+            return transaction!;
+        }
+
+        // Dentro de ExecuteInTransactionAsync: com nome novo, cria (ou reaproveita) a categoria de despesa do usuário antes da despesa
+        private async Task<TransactionResponseDto> CreateExpenseAsync(string ownerUserId, string description, decimal amount, DateTime dueDate,
+            int? categoryId, string? newCategoryName, ClaimsPrincipal userClaims)
+        {
+            var resolvedCategoryId = categoryId ?? await _repository.GetOrCreateExpenseCategoryAsync(ownerUserId, newCategoryName!);
+
+            return await _transactionService.CreateAsync(new CreateTransactionDto
+            {
+                UserId = ownerUserId,
+                CategoryId = resolvedCategoryId,
+                TransactionTypeId = (int)TransactionTypeCode.Expense,
+                Description = description,
+                Amount = amount,
+                TransactionDate = dueDate
+            }, userClaims);
+        }
+
+        // Um nome contém o outro, sem diferenciar maiúsculas nem acentos
+        private static bool NamesSimilar(string a, string b)
+        {
+            var left = Normalize(a);
+            var right = Normalize(b);
+            return left.Length > 0 && right.Length > 0 && (left.Contains(right) || right.Contains(left));
+        }
+
+        private static string Normalize(string text)
+        {
+            var builder = new StringBuilder();
+            foreach (var ch in text.Trim().ToLowerInvariant().Normalize(NormalizationForm.FormD))
+                if (CharUnicodeInfo.GetUnicodeCategory(ch) != UnicodeCategory.NonSpacingMark)
+                    builder.Append(ch);
+            return builder.ToString().Normalize(NormalizationForm.FormC);
         }
 
         public async Task DismissAsync(int id, DismissChargeDto? dto, ClaimsPrincipal userClaims)
@@ -214,6 +341,10 @@ namespace FamilyVaultApi.Services.Service
             if (dto == null)
                 throw new ArgumentNullException(nameof(dto));
 
+            // O manual segue exigindo a categoria existente (o nome novo é só do confirmar)
+            if (dto.CategoryId is not int categoryId)
+                throw new BadRequestException(Messages.CategoryRequired);
+
             var document = await GetWaitingPasswordDocumentAsync(documentId, userClaims);
             var now = _timeProvider.GetUtcNow().UtcDateTime;
 
@@ -224,7 +355,7 @@ namespace FamilyVaultApi.Services.Service
                 transaction = await _transactionService.CreateAsync(new CreateTransactionDto
                 {
                     UserId = document.UserId,
-                    CategoryId = dto.CategoryId,
+                    CategoryId = categoryId,
                     TransactionTypeId = (int)TransactionTypeCode.Expense,
                     Description = dto.Description,
                     Amount = dto.Amount,
@@ -238,7 +369,7 @@ namespace FamilyVaultApi.Services.Service
                     Description = ChargeValidator.NormalizeText(dto.Description, 500),
                     Amount = dto.Amount,
                     DueDate = dto.DueDate.Value,
-                    SuggestedCategoryId = dto.CategoryId,
+                    SuggestedCategoryId = categoryId,
                     Status = ChargeStatus.Confirmed,
                     ExtractionSource = ChargeExtractionSource.Manual,
                     TransactionId = transaction.TransactionId,

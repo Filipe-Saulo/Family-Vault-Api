@@ -21,7 +21,7 @@ namespace FamilyVaultApi.UnitTests.Services
         private readonly ChargeCategorySuggestionProcessor _processor;
 
         private IReadOnlyCollection<int>? _clearedIds;
-        private IReadOnlyDictionary<int, int>? _applied;
+        private IReadOnlyDictionary<int, ChargeCategorySuggestion>? _applied;
 
         public ChargeCategorySuggestionProcessorTests()
         {
@@ -32,12 +32,16 @@ namespace FamilyVaultApi.UnitTests.Services
             _repository.Setup(r => r.GetChargesNeedingCategorySuggestionAsync(UserId, ChargeCategorySuggestionProcessor.MaxChargesPerCall))
                 .ReturnsAsync(Charges);
             _repository.Setup(r => r.GetExpenseCategoriesAsync(UserId)).ReturnsAsync(Categories);
-            _repository.Setup(r => r.ApplyCategorySuggestionsAsync(It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<IReadOnlyDictionary<int, int>>()))
-                .Callback((IReadOnlyCollection<int> ids, IReadOnlyDictionary<int, int> applied) => { _clearedIds = ids; _applied = applied; })
+            _repository.Setup(r => r.ApplyCategorySuggestionsAsync(It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<IReadOnlyDictionary<int, ChargeCategorySuggestion>>()))
+                .Callback((IReadOnlyCollection<int> ids, IReadOnlyDictionary<int, ChargeCategorySuggestion> applied) => { _clearedIds = ids; _applied = applied; })
                 .Returns(Task.CompletedTask);
         }
 
-        private void SetupSuggestions(Dictionary<int, int?> suggestions) =>
+        private static ChargeCategorySuggestion Id(int? id) => new(id, null, null);
+
+        private static ChargeCategorySuggestion NewName(string pt, string? en = null) => new(null, pt, en);
+
+        private void SetupSuggestions(Dictionary<int, ChargeCategorySuggestion> suggestions) =>
             _extractor.Setup(e => e.SuggestCategoriesAsync(It.IsAny<ChargeCategorySuggestionInput>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(suggestions);
 
@@ -58,38 +62,80 @@ namespace FamilyVaultApi.UnitTests.Services
             ChargeCategorySuggestionInput? sent = null;
             _extractor.Setup(e => e.SuggestCategoriesAsync(It.IsAny<ChargeCategorySuggestionInput>(), It.IsAny<CancellationToken>()))
                 .Callback((ChargeCategorySuggestionInput input, CancellationToken _) => sent = input)
-                .ReturnsAsync(new Dictionary<int, int?> { [10] = 3, [11] = null });
+                .ReturnsAsync(new Dictionary<int, ChargeCategorySuggestion> { [10] = Id(3), [11] = Id(null) });
 
             var result = await _processor.ProcessNextAsync(CancellationToken.None);
 
             result.Should().BeTrue();
             sent!.Charges.Should().BeEquivalentTo(Charges);
             sent.ExpenseCategories.Should().BeEquivalentTo(Categories);
-            _applied.Should().BeEquivalentTo(new Dictionary<int, int> { [10] = 3 });
+            _applied.Should().BeEquivalentTo(new Dictionary<int, ChargeCategorySuggestion> { [10] = Id(3) });
             _clearedIds.Should().BeEquivalentTo([10, 11]);
         }
 
         [Fact]
         public async Task ProcessNextAsync_WhenAiReturnsUnknownChargeOrCategory_ShouldIgnoreThem()
         {
-            SetupSuggestions(new Dictionary<int, int?> { [10] = 99, [11] = 2, [12] = 2 });
+            SetupSuggestions(new Dictionary<int, ChargeCategorySuggestion> { [10] = Id(99), [11] = Id(2), [12] = Id(2) });
 
             await _processor.ProcessNextAsync(CancellationToken.None);
 
-            _applied.Should().BeEquivalentTo(new Dictionary<int, int> { [11] = 2 });
+            _applied.Should().BeEquivalentTo(new Dictionary<int, ChargeCategorySuggestion> { [11] = Id(2) });
             _clearedIds.Should().BeEquivalentTo([10, 11]);
         }
 
         [Fact]
-        public async Task ProcessNextAsync_WhenUserHasNoExpenseCategory_ShouldClearWithoutCallingTheAi()
+        public async Task ProcessNextAsync_WhenUserHasNoExpenseCategory_ShouldStillAskTheAiAndKeepTheNewName()
         {
             _repository.Setup(r => r.GetExpenseCategoriesAsync(UserId)).ReturnsAsync([]);
+            SetupSuggestions(new Dictionary<int, ChargeCategorySuggestion> { [10] = NewName("Internet", "Internet") });
 
             var result = await _processor.ProcessNextAsync(CancellationToken.None);
 
             result.Should().BeTrue();
-            _extractor.VerifyNoOtherCalls();
-            _applied.Should().BeEmpty();
+            _applied.Should().BeEquivalentTo(new Dictionary<int, ChargeCategorySuggestion> { [10] = NewName("Internet", "Internet") });
+            _clearedIds.Should().BeEquivalentTo([10, 11]);
+        }
+
+        [Fact]
+        public async Task ProcessNextAsync_WhenAiSuggestsNewName_ShouldApplyTheNamesInBothLanguages()
+        {
+            SetupSuggestions(new Dictionary<int, ChargeCategorySuggestion> { [10] = NewName("Academia", "Gym") });
+
+            await _processor.ProcessNextAsync(CancellationToken.None);
+
+            _applied.Should().BeEquivalentTo(new Dictionary<int, ChargeCategorySuggestion> { [10] = NewName("Academia", "Gym") });
+            _clearedIds.Should().BeEquivalentTo([10, 11]);
+        }
+
+        [Fact]
+        public async Task ProcessNextAsync_WhenNewNameEqualsExistingCategory_ShouldConvertToTheCategoryId()
+        {
+            SetupSuggestions(new Dictionary<int, ChargeCategorySuggestion> { [10] = NewName("  internet  "), [11] = NewName("x", "MORADIA") });
+
+            await _processor.ProcessNextAsync(CancellationToken.None);
+
+            _applied.Should().BeEquivalentTo(new Dictionary<int, ChargeCategorySuggestion>
+            {
+                [10] = Id(3),
+                [11] = Id(2)
+            });
+        }
+
+        [Fact]
+        public async Task ProcessNextAsync_WhenNewNameIsBlankOrTooLong_ShouldNotApplyBlankNorExceed255()
+        {
+            SetupSuggestions(new Dictionary<int, ChargeCategorySuggestion>
+            {
+                [10] = new(null, "   ", null),
+                [11] = NewName(new string('a', 400))
+            });
+
+            await _processor.ProcessNextAsync(CancellationToken.None);
+
+            _applied.Should().NotContainKey(10);
+            if (_applied!.TryGetValue(11, out var applied))
+                (applied.NewNamePt?.Length ?? 0).Should().BeLessThanOrEqualTo(255);
             _clearedIds.Should().BeEquivalentTo([10, 11]);
         }
 

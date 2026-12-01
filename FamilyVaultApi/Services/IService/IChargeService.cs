@@ -14,6 +14,8 @@ namespace FamilyVaultApi.Services.IService
         Task<ChargeResponseDto> GetByIdAsync(int id, ClaimsPrincipal userClaims);
         Task<PagedResult<ChargeFailureResponseDto>> GetFailuresAsync(PagedFilterDto query, ClaimsPrincipal userClaims);
         Task<TransactionResponseDto> ConfirmAsync(int id, ConfirmChargeDto dto, ClaimsPrincipal userClaims);
+        Task<ChargeDuplicateCheckResponseDto> CheckDuplicateAsync(int id, ClaimsPrincipal userClaims);
+        Task<TransactionResponseDto> UseExistingAsync(int id, UseExistingChargeDto dto, ClaimsPrincipal userClaims);
         Task DismissAsync(int id, DismissChargeDto? dto, ClaimsPrincipal userClaims);
 
         // PDF com senha (documento PasswordRequired)

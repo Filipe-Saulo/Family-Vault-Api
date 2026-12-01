@@ -616,4 +616,16 @@
   <data name="PhoneNumberInvalid" xml:space="preserve">
     <value>Invalid phone number.</value>
   </data>
+  <data name="CategoryIdOrNewNameRequired" xml:space="preserve">
+    <value>Provide the category or the name of a new category (only one of them, up to 255 characters).</value>
+  </data>
+  <data name="UseExistingTargetRequired" xml:space="preserve">
+    <value>Provide the expense or the other bill (only one of them).</value>
+  </data>
+  <data name="ChargeNotUsableAsExisting" xml:space="preserve">
+    <value>The other bill has no description, amount, due date or suggested category to be confirmed.</value>
+  </data>
+  <data name="CannotUseSameCharge" xml:space="preserve">
+    <value>The other bill must be different from this one.</value>
+  </data>
 </root>
