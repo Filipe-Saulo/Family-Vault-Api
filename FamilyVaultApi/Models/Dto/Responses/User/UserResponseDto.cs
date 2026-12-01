@@ -12,7 +12,7 @@ namespace FamilyVaultApi.Models.Dto.Responses.User
         [DataType(DataType.PhoneNumber)]
         public string PhoneNumber { get; set; }
         public string Email { get; set; }
-        public int Age { get; set; }
+        public int? Age { get; set; }
         public string? Role { get; set; }
     }
 }

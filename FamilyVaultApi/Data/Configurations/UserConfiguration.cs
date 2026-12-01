@@ -23,8 +23,7 @@ namespace FamilyVaultApi.Data.Configurations
                 .HasMaxLength(255);                
 
             builder.Property(u => u.Age)
-                .HasColumnName("age")
-                .IsRequired();
+                .HasColumnName("age");
 
             builder.Property(u => u.RegisteredAt)
                 .HasColumnName("registered_at")
