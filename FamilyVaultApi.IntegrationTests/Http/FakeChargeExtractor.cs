@@ -44,14 +44,14 @@ namespace FamilyVaultApi.IntegrationTests.Http
         }
 
         // Nova sugestão de categoria: o teste define a resposta; sem regra, nenhuma categoria serve
-        public Func<ChargeCategorySuggestionInput, IReadOnlyDictionary<int, int?>>? SuggestCategories { get; set; }
+        public Func<ChargeCategorySuggestionInput, IReadOnlyDictionary<int, ChargeCategorySuggestion>>? SuggestCategories { get; set; }
         public List<ChargeCategorySuggestionInput> SuggestionCalls { get; } = new();
 
-        public Task<IReadOnlyDictionary<int, int?>> SuggestCategoriesAsync(ChargeCategorySuggestionInput input, CancellationToken cancellationToken)
+        public Task<IReadOnlyDictionary<int, ChargeCategorySuggestion>> SuggestCategoriesAsync(ChargeCategorySuggestionInput input, CancellationToken cancellationToken)
         {
             lock (_lock) SuggestionCalls.Add(input);
             return Task.FromResult(SuggestCategories?.Invoke(input)
-                ?? input.Charges.ToDictionary(c => c.ChargeId, _ => (int?)null));
+                ?? input.Charges.ToDictionary(c => c.ChargeId, _ => new ChargeCategorySuggestion(null, null, null)));
         }
 
         // Nos bytes ou, num PDF real (o aberto pela senha), no conteúdo descomprimido das páginas

@@ -679,7 +679,7 @@ namespace FamilyVaultApi.IntegrationTests.Http
             created.StatusCode.Should().Be(HttpStatusCode.Created);
             var categoryId = (await created.ReadEnvelopeAsync<CategoryData>()).Data!.CategoryId;
             Extractor.SuggestCategories = input => input.Charges.ToDictionary(c => c.ChargeId,
-                _ => input.ExpenseCategories.Any(c => c.Id == categoryId) ? categoryId : (int?)null);
+                _ => new ChargeCategorySuggestion(input.ExpenseCategories.Any(c => c.Id == categoryId) ? categoryId : null, null, null));
             try
             {
                 using (var scope = _api.Factory.Services.CreateScope())
