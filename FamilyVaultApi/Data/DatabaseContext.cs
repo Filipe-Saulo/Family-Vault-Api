@@ -29,6 +29,7 @@ namespace FamilyVaultApi.Data
         public DbSet<ExchangeRate> ExchangeRates { get; set; }
         public DbSet<RecurringTransaction> RecurringTransactions { get; set; }
         public DbSet<RecurringOccurrence> RecurringOccurrences { get; set; }
+        public DbSet<AssistantRequest> AssistantRequests { get; set; }
 
         public DatabaseContext(DbContextOptions options) : base(options)
         {
@@ -97,6 +98,7 @@ namespace FamilyVaultApi.Data
             modelBuilder.ApplyConfiguration(new ExchangeRateConfiguration());
             modelBuilder.ApplyConfiguration(new RecurringTransactionConfiguration());
             modelBuilder.ApplyConfiguration(new RecurringOccurrenceConfiguration());
+            modelBuilder.ApplyConfiguration(new AssistantRequestConfiguration());
 
             SeedData(modelBuilder);           
 

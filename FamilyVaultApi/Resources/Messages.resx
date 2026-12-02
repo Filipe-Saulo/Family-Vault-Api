@@ -673,4 +673,16 @@
   <data name="RecurringEnded" xml:space="preserve">
     <value>A recorrência já terminou.</value>
   </data>
+  <data name="AssistantTextRequired" xml:space="preserve">
+    <value>Diga ou escreva o que quer lançar.</value>
+  </data>
+  <data name="AssistantTextMax500" xml:space="preserve">
+    <value>A fala deve ter no máximo 500 caracteres.</value>
+  </data>
+  <data name="AssistantUnavailable" xml:space="preserve">
+    <value>O cadastro por voz está indisponível no momento. Tente novamente mais tarde.</value>
+  </data>
+  <data name="AssistantDailyLimit" xml:space="preserve">
+    <value>Você atingiu o limite de {0} falas por dia. Tente novamente amanhã.</value>
+  </data>
 </root>

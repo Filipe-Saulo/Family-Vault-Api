@@ -40,6 +40,10 @@ namespace FamilyVaultApi.Services.Service
             return DateOnly.FromDateTime(local.DateTime);
         }
 
+        // O instante UTC em que o dia de São Paulo começa (para contar "por dia" no banco, que guarda UTC)
+        public static DateTime StartOfDayUtc(DateOnly day) =>
+            TimeZoneInfo.ConvertTimeToUtc(day.ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified), SaoPaulo);
+
         public static bool IsValidDayValue(DayRule rule, int dayValue) => rule switch
         {
             DayRule.FixedDay => dayValue is >= 1 and <= MaxFixedDay,

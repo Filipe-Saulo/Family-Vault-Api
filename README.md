@@ -224,6 +224,13 @@ This uses the `http` profile (`http://localhost:5090`), which is what the mobile
 
 Each user has a currency (`BRL` by default); every transaction is born in its owner's currency (the body of `POST`/`PUT /api/transaction` ignores any currency) and keeps it. Rates are the ECB reference rates (EUR base) from Frankfurter (`ExchangeRates:BaseUrl`), cached in `exchange_rates` and filled by a daily worker (`ExchangeRates:WorkerEnabled`). The dashboard converts each transaction at the rate of its own date and answers `currency` and `approximate`.
 
+### Voice entry
+
+| Method | Endpoint | Roles |
+|---|---|---|
+| POST | `/api/assistant/interpret` | User — `{text}` (1-500 chars, already transcribed on the phone); 200 `{items, unrecognized}` proposals, nothing is saved (saving uses the transaction / recurring-transaction / category routes); 429 after 30 per São Paulo day; 503 without `Ai:ApiKey` or when the AI is down. Open to the demo (saving is still 403) |
+
+
 ### Dashboard
 
 | Method | Endpoint | Roles |

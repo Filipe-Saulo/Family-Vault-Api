@@ -16,7 +16,9 @@ namespace FamilyVaultApi.Middleware
             "/api/app/login",
             "/api/web/refreshtoken",
             "/api/app/refreshtoken",
-            "/api/logout"
+            "/api/logout",
+            // Só interpreta e não grava lançamento: a demo pode usar; salvar continua 403
+            "/api/assistant/interpret"
         };
 
         private readonly RequestDelegate _next;

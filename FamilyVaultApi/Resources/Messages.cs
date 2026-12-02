@@ -427,5 +427,13 @@ namespace FamilyVaultApi.Resources
         public static string RecurringAlreadyActive => Get(nameof(RecurringAlreadyActive));
 
         public static string RecurringEnded => Get(nameof(RecurringEnded));
+
+        public static string AssistantTextRequired => Get(nameof(AssistantTextRequired));
+
+        public static string AssistantTextMax500 => Get(nameof(AssistantTextMax500));
+
+        public static string AssistantUnavailable => Get(nameof(AssistantUnavailable));
+
+        public static string AssistantDailyLimit(object a0) => Format(nameof(AssistantDailyLimit), a0);
     }
 }
