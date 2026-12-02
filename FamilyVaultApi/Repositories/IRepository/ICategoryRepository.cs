@@ -15,6 +15,7 @@ namespace FamilyVaultApi.Repositories.IRepository
         Task<CategoryPurposeCode?> GetPurposeCodeAsync(int categoryId);
         Task<CategoryAccessInfo?> GetAccessInfoAsync(int categoryId);
         Task<int> CountTransactionsAsync(int categoryId);
+        Task<int> CountRecurringTransactionsAsync(int categoryId);
         Task<bool> IsAvailableToUserAsync(int categoryId, string userId);
         Task<bool> DescriptionExistsAsync(string description, string? ownerUserId, int? ignoreCategoryId);
         // Categoria de despesa nova ou alterada: as contas pendentes do dono (todas, se global) que sugeriam o nome dela passam a

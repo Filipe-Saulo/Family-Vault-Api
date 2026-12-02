@@ -216,7 +216,10 @@ namespace FamilyVaultApi.Repositories.Repository
                     .Where(d => d.UserId == userId && d.GmailScanId != null)
                     .ExecuteUpdateAsync(s => s.SetProperty(d => d.GmailScanId, (int?)null));
 
+                // Ocorrências, transações e recorrências do usuário, nesta ordem (as FKs entre elas não têm SET NULL no banco)
+                await _context.RecurringOccurrences.Where(o => o.RecurringTransaction.UserId == userId).ExecuteDeleteAsync();
                 await _context.Transactions.Where(t => t.UserId == userId).ExecuteDeleteAsync();
+                await _context.RecurringTransactions.Where(r => r.UserId == userId).ExecuteDeleteAsync();
                 await _context.Categories.Where(c => c.UserId == userId).ExecuteDeleteAsync();
 
                 _context.Users.Remove(entity);

@@ -637,4 +637,40 @@
   <data name="NoExchangeRateAvailable" xml:space="preserve">
     <value>No exchange rate is available to convert this bill right now. Please try again later.</value>
   </data>
+  <data name="EntityRecurringTransaction" xml:space="preserve">
+    <value>Recurring transaction</value>
+  </data>
+  <data name="RecurringTransactionUpdated" xml:space="preserve">
+    <value>Recurring transaction updated</value>
+  </data>
+  <data name="RecurringTransactionPaused" xml:space="preserve">
+    <value>Recurring transaction paused</value>
+  </data>
+  <data name="RecurringTransactionResumed" xml:space="preserve">
+    <value>Recurring transaction resumed</value>
+  </data>
+  <data name="NoPermissionListRecurringTransactions" xml:space="preserve">
+    <value>You do not have permission to list recurring transactions.</value>
+  </data>
+  <data name="NoPermissionEditRecurringTransaction" xml:space="preserve">
+    <value>You do not have permission to change this recurring transaction.</value>
+  </data>
+  <data name="RecurringEndDateBeforeStartDate" xml:space="preserve">
+    <value>The end date cannot be before the start date.</value>
+  </data>
+  <data name="RecurringDayValueInvalid" xml:space="preserve">
+    <value>The day must be between 1 and 31 (fixed day) or between 1 and 20 (business day).</value>
+  </data>
+  <data name="RecurringDayRuleInvalid" xml:space="preserve">
+    <value>Invalid day rule.</value>
+  </data>
+  <data name="RecurringAlreadyPaused" xml:space="preserve">
+    <value>The recurring transaction is already paused.</value>
+  </data>
+  <data name="RecurringAlreadyActive" xml:space="preserve">
+    <value>The recurring transaction is already active.</value>
+  </data>
+  <data name="RecurringEnded" xml:space="preserve">
+    <value>The recurring transaction has already ended.</value>
+  </data>
 </root>

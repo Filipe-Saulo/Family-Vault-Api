@@ -749,6 +749,155 @@ namespace FamilyVaultApi.Migrations
                     b.ToTable("personal_access_tokens", (string)null);
                 });
 
+            modelBuilder.Entity("FamilyVaultApi.Data.Entities.RecurringOccurrence", b =>
+                {
+                    b.Property<int>("RecurringOccurrenceId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("recurring_occurrence_id");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("RecurringOccurrenceId"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<string>("Period")
+                        .IsRequired()
+                        .HasMaxLength(7)
+                        .IsUnicode(false)
+                        .HasColumnType("char(7)")
+                        .HasColumnName("period")
+                        .IsFixedLength();
+
+                    b.Property<int>("RecurringTransactionId")
+                        .HasColumnType("int")
+                        .HasColumnName("recurring_transaction_id");
+
+                    b.Property<int?>("TransactionId")
+                        .HasColumnType("int")
+                        .HasColumnName("transaction_id");
+
+                    b.HasKey("RecurringOccurrenceId");
+
+                    b.HasIndex("TransactionId")
+                        .HasDatabaseName("idx_recurring_occurrences_transaction_id");
+
+                    b.HasIndex("RecurringTransactionId", "Period")
+                        .IsUnique()
+                        .HasDatabaseName("ux_recurring_occurrences_period");
+
+                    b.ToTable("recurring_occurrences", (string)null);
+                });
+
+            modelBuilder.Entity("FamilyVaultApi.Data.Entities.RecurringTransaction", b =>
+                {
+                    b.Property<int>("RecurringTransactionId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("recurring_transaction_id");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("RecurringTransactionId"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(15, 2)
+                        .HasColumnType("decimal(15,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<int>("CategoryId")
+                        .HasColumnType("int")
+                        .HasColumnName("category_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(3)
+                        .IsUnicode(false)
+                        .HasColumnType("char(3)")
+                        .HasDefaultValue("BRL")
+                        .HasColumnName("currency")
+                        .IsFixedLength();
+
+                    b.Property<string>("DayRule")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("day_rule");
+
+                    b.Property<int>("DayValue")
+                        .HasColumnType("int")
+                        .HasColumnName("day_value");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("description");
+
+                    b.Property<DateOnly?>("EndDate")
+                        .HasColumnType("date")
+                        .HasColumnName("end_date");
+
+                    b.Property<DateOnly?>("NextOccurrenceDate")
+                        .HasColumnType("date")
+                        .HasColumnName("next_occurrence_date");
+
+                    b.Property<string>("PausedReason")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)")
+                        .HasColumnName("paused_reason");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date")
+                        .HasColumnName("start_date");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("status");
+
+                    b.Property<int>("TransactionTypeId")
+                        .HasColumnType("int")
+                        .HasColumnName("transaction_type_id");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("RecurringTransactionId");
+
+                    b.HasIndex("CategoryId")
+                        .HasDatabaseName("idx_recurring_transactions_category_id");
+
+                    b.HasIndex("TransactionTypeId")
+                        .HasDatabaseName("idx_recurring_transactions_type_id");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("idx_recurring_transactions_user_id");
+
+                    b.HasIndex("Status", "NextOccurrenceDate")
+                        .HasDatabaseName("idx_recurring_transactions_status_next");
+
+                    b.ToTable("recurring_transactions", (string)null);
+                });
+
             modelBuilder.Entity("FamilyVaultApi.Data.Entities.RefreshToken", b =>
                 {
                     b.Property<long>("RefreshTokenId")
@@ -863,6 +1012,10 @@ namespace FamilyVaultApi.Migrations
                         .HasColumnName("original_currency")
                         .IsFixedLength();
 
+                    b.Property<int?>("RecurringTransactionId")
+                        .HasColumnType("int")
+                        .HasColumnName("recurring_transaction_id");
+
                     b.Property<DateTime>("TransactionDate")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
@@ -889,6 +1042,9 @@ namespace FamilyVaultApi.Migrations
 
                     b.HasIndex("CategoryId")
                         .HasDatabaseName("idx_transactions_category_id");
+
+                    b.HasIndex("RecurringTransactionId")
+                        .HasDatabaseName("idx_transactions_recurring_id");
 
                     b.HasIndex("TransactionDate")
                         .HasDatabaseName("idx_transactions_date");
@@ -1508,6 +1664,55 @@ namespace FamilyVaultApi.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("FamilyVaultApi.Data.Entities.RecurringOccurrence", b =>
+                {
+                    b.HasOne("FamilyVaultApi.Data.Entities.RecurringTransaction", "RecurringTransaction")
+                        .WithMany("Occurrences")
+                        .HasForeignKey("RecurringTransactionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_recurring_occurrences_recurring");
+
+                    b.HasOne("FamilyVaultApi.Data.Entities.Transaction", "Transaction")
+                        .WithMany()
+                        .HasForeignKey("TransactionId")
+                        .HasConstraintName("fk_recurring_occurrences_transaction");
+
+                    b.Navigation("RecurringTransaction");
+
+                    b.Navigation("Transaction");
+                });
+
+            modelBuilder.Entity("FamilyVaultApi.Data.Entities.RecurringTransaction", b =>
+                {
+                    b.HasOne("FamilyVaultApi.Data.Entities.Category", "Category")
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_recurring_transactions_category");
+
+                    b.HasOne("FamilyVaultApi.Data.Entities.TransactionType", "TransactionType")
+                        .WithMany()
+                        .HasForeignKey("TransactionTypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_recurring_transactions_type");
+
+                    b.HasOne("FamilyVaultApi.Data.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_recurring_transactions_user");
+
+                    b.Navigation("Category");
+
+                    b.Navigation("TransactionType");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("FamilyVaultApi.Data.Entities.RefreshToken", b =>
                 {
                     b.HasOne("FamilyVaultApi.Data.Entities.User", "User")
@@ -1529,6 +1734,11 @@ namespace FamilyVaultApi.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_transactions_category");
 
+                    b.HasOne("FamilyVaultApi.Data.Entities.RecurringTransaction", "RecurringTransaction")
+                        .WithMany("Transactions")
+                        .HasForeignKey("RecurringTransactionId")
+                        .HasConstraintName("fk_transactions_recurring");
+
                     b.HasOne("FamilyVaultApi.Data.Entities.TransactionType", "TransactionType")
                         .WithMany("Transactions")
                         .HasForeignKey("TransactionTypeId")
@@ -1544,6 +1754,8 @@ namespace FamilyVaultApi.Migrations
                         .HasConstraintName("fk_transactions_user");
 
                     b.Navigation("Category");
+
+                    b.Navigation("RecurringTransaction");
 
                     b.Navigation("TransactionType");
 
@@ -1614,6 +1826,13 @@ namespace FamilyVaultApi.Migrations
             modelBuilder.Entity("FamilyVaultApi.Data.Entities.InboundDocument", b =>
                 {
                     b.Navigation("Charge");
+                });
+
+            modelBuilder.Entity("FamilyVaultApi.Data.Entities.RecurringTransaction", b =>
+                {
+                    b.Navigation("Occurrences");
+
+                    b.Navigation("Transactions");
                 });
 
             modelBuilder.Entity("FamilyVaultApi.Data.Entities.TransactionType", b =>

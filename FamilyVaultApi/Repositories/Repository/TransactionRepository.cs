@@ -144,6 +144,10 @@ namespace FamilyVaultApi.Repositories.Repository
                 await _context.Charges
                     .Where(c => c.PossibleDuplicateTransactionId == id)
                     .ExecuteUpdateAsync(s => s.SetProperty(c => c.PossibleDuplicateTransactionId, (int?)null));
+                // O mês gerado não é recriado: a ocorrência fica, sem a transação
+                await _context.RecurringOccurrences
+                    .Where(o => o.TransactionId == id)
+                    .ExecuteUpdateAsync(s => s.SetProperty(o => o.TransactionId, (int?)null));
 
                 _context.Transactions.Remove(entity);
                 await _context.SaveChangesAsync();

@@ -1,0 +1,237 @@
+using FamilyVaultApi.Common;
+using FamilyVaultApi.Exceptions;
+using FamilyVaultApi.Models.Dto.Requests.RecurringTransaction;
+using FamilyVaultApi.Models.Dto.Responses.RecurringTransactionResponse;
+using FamilyVaultApi.Models.Internal;
+using FamilyVaultApi.Models.Internal.Enums;
+using FamilyVaultApi.Repositories.IRepository;
+using FamilyVaultApi.Resources;
+using FamilyVaultApi.Services.IService;
+using System.Security;
+using System.Security.Claims;
+
+namespace FamilyVaultApi.Services.Service
+{
+    public class RecurringTransactionService : IRecurringTransactionService
+    {
+        private readonly IRecurringTransactionRepository _repository;
+        private readonly ICategoryRepository _categoryRepository;
+        private readonly ITransactionTypeRepository _transactionTypeRepository;
+        private readonly TimeProvider _timeProvider;
+
+        public RecurringTransactionService(IRecurringTransactionRepository repository, ICategoryRepository categoryRepository,
+            ITransactionTypeRepository transactionTypeRepository, TimeProvider timeProvider)
+        {
+            _repository = repository;
+            _categoryRepository = categoryRepository;
+            _transactionTypeRepository = transactionTypeRepository;
+            _timeProvider = timeProvider;
+        }
+
+        public async Task<RecurringTransactionResponseDto> CreateAsync(CreateRecurringTransactionDto dto, ClaimsPrincipal userClaims)
+        {
+            if (dto == null)
+                throw new ArgumentNullException(nameof(dto));
+
+            var isAdmin = userClaims.IsInRole("Administrator");
+
+            if (!isAdmin)
+            {
+                dto.UserId = userClaims.FindFirst("uid")?.Value;
+            }
+            else if (string.IsNullOrEmpty(dto.UserId))
+            {
+                throw new BadRequestException(Messages.ProvideTransactionUserId);
+            }
+            else if (!await _repository.UserExistsAsync(dto.UserId))
+            {
+                throw new NotFoundException(Messages.EntityUser, dto.UserId);
+            }
+
+            EnsureScheduleIsValid(dto.DayRule, dto.DayValue, dto.StartDate, dto.EndDate);
+            await EnsureCategoryAllowsTransactionTypeAsync(dto.CategoryId, dto.TransactionTypeId);
+            await EnsureCategoryAvailableToUserAsync(dto.CategoryId, dto.UserId);
+
+            // Toda recorrência nasce na moeda atual do dono, venha ou não moeda no corpo
+            var currency = await _repository.GetUserCurrencyAsync(dto.UserId!);
+            if (!Currencies.HasValidDecimals(dto.Amount, currency))
+                throw new BadRequestException(Messages.AmountDecimalsForCurrency(currency, Currencies.Decimals(currency)));
+
+            // Início no passado não gera meses passados: a primeira data é a de hoje em diante
+            var next = RecurringDateCalculator.NextOccurrence(dto.DayRule, dto.DayValue, FirstCandidate(dto.StartDate), dto.EndDate);
+
+            return await _repository.AddAsync(dto, currency, next.HasValue ? RecurringStatus.Active : RecurringStatus.Ended, next);
+        }
+
+        public async Task<PagedResult<RecurringTransactionResponseDto>> GetAllAsync(RecurringTransactionQueryRequestDto query, ClaimsPrincipal userClaims)
+        {
+            query ??= new RecurringTransactionQueryRequestDto();
+
+            if (query.PageNumber <= 0) query.PageNumber = 1;
+            if (query.PageSize <= 0) query.PageSize = 20;
+            else if (query.PageSize > 100) query.PageSize = 100;
+
+            // A conta demo é Administrator, mas só enxerga os usuários da demo
+            query.DemoOnly = userClaims.IsDemo();
+
+            var isAdmin = userClaims.IsInRole("Administrator");
+            var hasManagePermission = userClaims.HasClaim(AppClaimTypes.Permission, nameof(PermissionCode.ManageTransactions));
+
+            if (!isAdmin && !hasManagePermission)
+            {
+                var callerId = userClaims.FindFirst("uid")?.Value;
+                if (string.IsNullOrEmpty(callerId))
+                    throw new SecurityException(Messages.NoPermissionListRecurringTransactions);
+
+                query.UserId = callerId;
+            }
+
+            return await _repository.GetAllAsync(query);
+        }
+
+        public async Task<RecurringTransactionResponseDto> GetByIdAsync(int id, ClaimsPrincipal userClaims)
+        {
+            await EnsureCanAccessAsync(id, userClaims);
+            return await _repository.GetByIdAsync(id);
+        }
+
+        public async Task<RecurringTransactionResponseDto> UpdateAsync(int id, UpdateRecurringTransactionDto dto, ClaimsPrincipal userClaims)
+        {
+            if (dto == null)
+                throw new ArgumentNullException(nameof(dto));
+
+            var owner = await EnsureCanAccessAsync(id, userClaims);
+
+            EnsureScheduleIsValid(dto.DayRule, dto.DayValue, dto.StartDate, dto.EndDate);
+            await EnsureCategoryAllowsTransactionTypeAsync(dto.CategoryId, dto.TransactionTypeId);
+            await EnsureCategoryAvailableToUserAsync(dto.CategoryId, owner.UserId);
+
+            var current = await _repository.GetScheduleAsync(id);
+            if (current == null)
+                throw new NotFoundException(Messages.EntityRecurringTransaction, id);
+
+            var status = current.Status;
+            var next = current.NextOccurrenceDate;
+
+            // Ativa ou encerrada recalcula se a agenda mudou (a encerrada volta a Active quando o novo fim deixa data livre);
+            // a pausada espera o resume. O mês que já tem ocorrência não é gerado de novo
+            var scheduleChanged = current.DayRule != dto.DayRule || current.DayValue != dto.DayValue
+                || current.StartDate != dto.StartDate || current.EndDate != dto.EndDate;
+            if (current.Status != RecurringStatus.Paused && scheduleChanged)
+            {
+                next = await NextFreeOccurrenceAsync(id, dto.DayRule, dto.DayValue, dto.StartDate, dto.EndDate);
+                status = next.HasValue ? RecurringStatus.Active : RecurringStatus.Ended;
+            }
+
+            return await _repository.UpdateAsync(id, dto, status, next);
+        }
+
+        public async Task<RecurringTransactionResponseDto> PauseAsync(int id, ClaimsPrincipal userClaims)
+        {
+            await EnsureCanAccessAsync(id, userClaims);
+
+            var current = await _repository.GetScheduleAsync(id);
+            if (current == null)
+                throw new NotFoundException(Messages.EntityRecurringTransaction, id);
+
+            if (current.Status == RecurringStatus.Ended)
+                throw new ConflictException(Messages.RecurringEnded);
+            if (current.Status == RecurringStatus.Paused)
+                throw new ConflictException(Messages.RecurringAlreadyPaused);
+
+            return await _repository.SetStateAsync(id, RecurringStatus.Paused, null);
+        }
+
+        public async Task<RecurringTransactionResponseDto> ResumeAsync(int id, ClaimsPrincipal userClaims)
+        {
+            await EnsureCanAccessAsync(id, userClaims);
+
+            var current = await _repository.GetScheduleAsync(id);
+            if (current == null)
+                throw new NotFoundException(Messages.EntityRecurringTransaction, id);
+
+            if (current.Status == RecurringStatus.Ended)
+                throw new ConflictException(Messages.RecurringEnded);
+            if (current.Status == RecurringStatus.Active)
+                throw new ConflictException(Messages.RecurringAlreadyActive);
+
+            // Os meses pausados não são gerados: a próxima data é a de hoje em diante
+            var next = await NextFreeOccurrenceAsync(id, current.DayRule, current.DayValue, current.StartDate, current.EndDate);
+
+            return await _repository.SetStateAsync(id, next.HasValue ? RecurringStatus.Active : RecurringStatus.Ended, next);
+        }
+
+        public async Task DeleteAsync(int id, ClaimsPrincipal userClaims)
+        {
+            await EnsureCanAccessAsync(id, userClaims);
+            await _repository.DeleteAsync(id);
+        }
+
+        // Hoje (São Paulo) ou o início, o que vier depois
+        private DateOnly FirstCandidate(DateOnly startDate)
+        {
+            var today = RecurringDateCalculator.Today(_timeProvider);
+            return startDate > today ? startDate : today;
+        }
+
+        private async Task<DateOnly?> NextFreeOccurrenceAsync(int id, DayRule rule, int dayValue, DateOnly startDate, DateOnly? endDate)
+        {
+            var taken = await _repository.GetOccurrencePeriodsAsync(id);
+            return RecurringDateCalculator.NextOccurrence(rule, dayValue, FirstCandidate(startDate), endDate, taken.Contains);
+        }
+
+        private static void EnsureScheduleIsValid(DayRule rule, int dayValue, DateOnly startDate, DateOnly? endDate)
+        {
+            if (!Enum.IsDefined(rule))
+                throw new BadRequestException(Messages.RecurringDayRuleInvalid);
+
+            if (!RecurringDateCalculator.IsValidDayValue(rule, dayValue))
+                throw new BadRequestException(Messages.RecurringDayValueInvalid);
+
+            if (endDate.HasValue && endDate.Value < startDate)
+                throw new BadRequestException(Messages.RecurringEndDateBeforeStartDate);
+        }
+
+        // Administrator e ManageTransactions mexem em qualquer uma; o User, só nas próprias (outro dono: 403).
+        // A conta demo só enxerga as recorrências dos usuários da demo.
+        private async Task<RecurringOwnerInfo> EnsureCanAccessAsync(int id, ClaimsPrincipal userClaims)
+        {
+            var owner = await _repository.GetOwnerAsync(id);
+            if (owner == null || (userClaims.IsDemo() && !owner.IsDemo))
+                throw new NotFoundException(Messages.EntityRecurringTransaction, id);
+
+            var isAdmin = userClaims.IsInRole("Administrator");
+            var hasManagePermission = userClaims.HasClaim(AppClaimTypes.Permission, nameof(PermissionCode.ManageTransactions));
+
+            if (isAdmin || hasManagePermission)
+                return owner;
+
+            var callerId = userClaims.FindFirst("uid")?.Value;
+            if (callerId != owner.UserId)
+                throw new SecurityException(Messages.NoPermissionEditRecurringTransaction);
+
+            return owner;
+        }
+
+        // A categoria tem de ser global ou do usuário dono da recorrência
+        private async Task EnsureCategoryAvailableToUserAsync(int categoryId, string? ownerUserId)
+        {
+            if (string.IsNullOrEmpty(ownerUserId) || !await _categoryRepository.IsAvailableToUserAsync(categoryId, ownerUserId))
+                throw new BadRequestException(Messages.CategoryNotAvailable);
+        }
+
+        private async Task EnsureCategoryAllowsTransactionTypeAsync(int categoryId, int transactionTypeId)
+        {
+            var purpose = await _categoryRepository.GetPurposeCodeAsync(categoryId);
+            if (purpose == null)
+                throw new NotFoundException(Messages.EntityCategory, categoryId);
+
+            var type = await _transactionTypeRepository.GetCodeAsync(transactionTypeId);
+            if (type == null)
+                throw new NotFoundException(Messages.EntityTransactionType, transactionTypeId);
+
+            if (purpose.Value.ToString() != type.Value.ToString())
+                throw new BadRequestException(Messages.TransactionTypePurposeMismatch);
+        }
+    }
+}

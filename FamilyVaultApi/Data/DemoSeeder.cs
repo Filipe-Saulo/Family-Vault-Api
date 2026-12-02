@@ -1,4 +1,7 @@
+using FamilyVaultApi.Common;
 using FamilyVaultApi.Data.Entities;
+using FamilyVaultApi.Models.Internal.Enums;
+using FamilyVaultApi.Services.Service;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Cryptography;
@@ -87,19 +90,24 @@ namespace FamilyVaultApi.Data
 
             var categories = await EnsureCategoriesAsync(context, members, utcNow);
             var transactions = BuildTransactions(members, categories, today, utcNow);
+            var recurrings = BuildRecurrings(members, categories, today, utcNow);
 
             var strategy = context.Database.CreateExecutionStrategy();
             await strategy.ExecuteAsync(async () =>
             {
                 await using var tx = await context.Database.BeginTransactionAsync();
+                // Ocorrências, transações e recorrências, nesta ordem (as FKs entre elas não têm SET NULL no banco)
+                await context.RecurringOccurrences.Where(o => memberIds.Contains(o.RecurringTransaction.UserId)).ExecuteDeleteAsync();
                 await context.Transactions.Where(t => memberIds.Contains(t.UserId)).ExecuteDeleteAsync();
+                await context.RecurringTransactions.Where(r => memberIds.Contains(r.UserId)).ExecuteDeleteAsync();
                 context.Transactions.AddRange(transactions);
+                context.RecurringTransactions.AddRange(recurrings);
                 await context.SaveChangesAsync();
                 await tx.CommitAsync();
             });
             context.ChangeTracker.Clear();
 
-            logger.LogInformation("Dados da demo refeitos: {Count} transações.", transactions.Count);
+            logger.LogInformation("Dados da demo refeitos: {Count} transações e {Recurring} recorrências.", transactions.Count + recurrings.Sum(r => r.Occurrences.Count), recurrings.Count);
         }
 
         private static async Task<bool> EnsureDemoAdministratorAsync(UserManager<User> userManager, string email, string password, DateTime utcNow, ILogger logger)
@@ -328,14 +336,14 @@ namespace FamilyVaultApi.Data
         }
 
         // Lançamento do mês: dia, categoria, descrição, valor mínimo e máximo, e chance de aparecer no mês
-        private sealed record Entry(int Day, string Category, string Description, decimal Min, decimal Max, bool Income = false, double Chance = 1);
+        private sealed record Entry(int Day, string Category, string Description, decimal Min, decimal Max, bool Income = false, double Chance = 1, bool Recurring = false);
 
         private static readonly Entry[][] MonthlyEntries =
         {
             // Ana
             new[]
             {
-                new Entry(5, "Salário", "Salary", 7800, 7800, Income: true),
+                new Entry(5, "Salário", "Salary", 7800, 7800, Income: true, Recurring: true),
                 new Entry(10, "Housing", "Rent", 2300, 2300),
                 new Entry(10, "Aporte em Investimentos", "Tesouro Selic deposit", 800, 800),
                 new Entry(15, "Health", "Health insurance", 689.90m, 689.90m),
@@ -352,7 +360,7 @@ namespace FamilyVaultApi.Data
             // Bruno
             new[]
             {
-                new Entry(5, "Salário", "Salary", 5400, 5400, Income: true),
+                new Entry(5, "Salário", "Salary", 5400, 5400, Income: true, Recurring: true),
                 new Entry(12, "Freelance", "Freelance project", 600, 1500, Income: true, Chance: 0.6),
                 new Entry(9, "Utilities", "Electricity bill", 170, 265),
                 new Entry(11, "Utilities", "Internet", 119.90m, 119.90m),
@@ -369,7 +377,7 @@ namespace FamilyVaultApi.Data
             // Clara
             new[]
             {
-                new Entry(1, "Allowance", "Allowance", 400, 400, Income: true),
+                new Entry(1, "Allowance", "Allowance", 400, 400, Income: true, Recurring: true),
                 new Entry(2, "Transporte", "Bus card top-up", 120, 120),
                 new Entry(9, "Alimentação", "Snack", 20, 45),
                 new Entry(19, "Alimentação", "Snack", 18, 40),
@@ -397,7 +405,8 @@ namespace FamilyVaultApi.Data
 
                         var day = Math.Min(entry.Day, DateTime.DaysInMonth(month.Year, month.Month));
                         var date = new DateOnly(month.Year, month.Month, day);
-                        if (!appears || date > today)
+                        // As entradas da recorrência saem de BuildRecurrings (o sorteio acima fica, para os demais valores não mudarem)
+                        if (entry.Recurring || !appears || date > today)
                             continue;
                         if (!categories.TryGetValue((members[i].Id, entry.Category), out var categoryId))
                             continue;
@@ -414,6 +423,77 @@ namespace FamilyVaultApi.Data
                         });
                     }
                 }
+            }
+
+            return result;
+        }
+
+        // O salário de cada usuário é uma recorrência (a mesada, no caso da Clara): os meses até hoje já vêm gerados,
+        // como o RecurringTransactionProcessor faria, e a próxima data fica para o worker
+        private sealed record RecurringSeed(string Category, string Description, decimal Amount, DayRule Rule, int DayValue);
+
+        private static readonly RecurringSeed[] MemberRecurrings =
+        {
+            new("Salário", "Salary", 7800, DayRule.BusinessDay, 5), // Ana
+            new("Salário", "Salary", 5400, DayRule.FixedDay, 5),    // Bruno
+            new("Allowance", "Allowance", 400, DayRule.FixedDay, 1) // Clara
+        };
+
+        private static List<RecurringTransaction> BuildRecurrings(List<User> members, Dictionary<(string UserId, string Description), int> categories, DateOnly today, DateTime utcNow)
+        {
+            var result = new List<RecurringTransaction>();
+            var firstMonth = new DateOnly(today.Year, today.Month, 1).AddMonths(-(MonthsOfHistory - 1));
+
+            for (var i = 0; i < members.Count; i++)
+            {
+                var seed = MemberRecurrings[i];
+                if (!categories.TryGetValue((members[i].Id, seed.Category), out var categoryId))
+                    continue;
+
+                var recurring = new RecurringTransaction
+                {
+                    UserId = members[i].Id,
+                    CategoryId = categoryId,
+                    TransactionTypeId = IncomeTypeId,
+                    Description = seed.Description,
+                    Amount = seed.Amount,
+                    Currency = Currencies.Default,
+                    DayRule = seed.Rule,
+                    DayValue = seed.DayValue,
+                    StartDate = firstMonth,
+                    Status = RecurringStatus.Active,
+                    NextOccurrenceDate = RecurringDateCalculator.NextOccurrence(seed.Rule, seed.DayValue, today.AddDays(1)),
+                    CreatedAt = utcNow
+                };
+
+                for (var m = 0; m < MonthsOfHistory; m++)
+                {
+                    var month = firstMonth.AddMonths(m);
+                    var date = RecurringDateCalculator.DateInMonth(seed.Rule, seed.DayValue, month.Year, month.Month);
+                    if (date > today)
+                        continue;
+
+                    var transaction = new Transaction
+                    {
+                        UserId = recurring.UserId,
+                        CategoryId = categoryId,
+                        TransactionTypeId = IncomeTypeId,
+                        Description = seed.Description,
+                        Amount = seed.Amount,
+                        Currency = Currencies.Default,
+                        TransactionDate = date.ToDateTime(TimeOnly.MinValue),
+                        RecurringTransaction = recurring,
+                        CreatedAt = utcNow
+                    };
+                    recurring.Occurrences.Add(new RecurringOccurrence
+                    {
+                        Period = RecurringDateCalculator.Period(date),
+                        Transaction = transaction,
+                        CreatedAt = utcNow
+                    });
+                }
+
+                result.Add(recurring);
             }
 
             return result;

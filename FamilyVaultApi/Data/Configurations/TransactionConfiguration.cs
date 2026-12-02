@@ -53,6 +53,8 @@ namespace FamilyVaultApi.Data.Configurations
                 .HasColumnName("transaction_date")
                 .HasDefaultValueSql("CAST(CURRENT_TIMESTAMP AS date)");
 
+            builder.Property(t => t.RecurringTransactionId).HasColumnName("recurring_transaction_id");
+
             builder.Property(t => t.CreatedAt)
                 .HasColumnName("created_at")
                 .HasDefaultValueSql("CURRENT_TIMESTAMP");
@@ -67,6 +69,7 @@ namespace FamilyVaultApi.Data.Configurations
             builder.HasIndex(t => t.TransactionTypeId).HasDatabaseName("idx_transactions_type_id");
             builder.HasIndex(t => t.TransactionDate).HasDatabaseName("idx_transactions_date");
             builder.HasIndex(t => new { t.UserId, t.TransactionDate }).HasDatabaseName("idx_user_transaction_date");
+            builder.HasIndex(t => t.RecurringTransactionId).HasDatabaseName("idx_transactions_recurring_id");
 
             // Foreign keys
             builder.HasOne(t => t.User)
@@ -86,6 +89,14 @@ namespace FamilyVaultApi.Data.Configurations
                 .HasForeignKey(t => t.TransactionTypeId)
                 .HasConstraintName("fk_transactions_type")
                 .OnDelete(DeleteBehavior.Restrict);
+
+            // Sem SET NULL no banco: o SQL Server recusa mais de um caminho de cascata a partir de tb_user.
+            // RecurringTransactionRepository.DeleteAsync zera a coluna antes de apagar a recorrência.
+            builder.HasOne(t => t.RecurringTransaction)
+                .WithMany(r => r.Transactions)
+                .HasForeignKey(t => t.RecurringTransactionId)
+                .HasConstraintName("fk_transactions_recurring")
+                .OnDelete(DeleteBehavior.ClientSetNull);
 
                         
         }

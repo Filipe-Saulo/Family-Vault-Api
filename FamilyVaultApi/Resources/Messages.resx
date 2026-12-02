@@ -637,4 +637,40 @@
   <data name="NoExchangeRateAvailable" xml:space="preserve">
     <value>Não há cotação disponível para converter o valor desta conta agora. Tente novamente mais tarde.</value>
   </data>
+  <data name="EntityRecurringTransaction" xml:space="preserve">
+    <value>Recorrência</value>
+  </data>
+  <data name="RecurringTransactionUpdated" xml:space="preserve">
+    <value>Recorrência atualizada</value>
+  </data>
+  <data name="RecurringTransactionPaused" xml:space="preserve">
+    <value>Recorrência pausada</value>
+  </data>
+  <data name="RecurringTransactionResumed" xml:space="preserve">
+    <value>Recorrência retomada</value>
+  </data>
+  <data name="NoPermissionListRecurringTransactions" xml:space="preserve">
+    <value>Você não tem permissão para listar recorrências.</value>
+  </data>
+  <data name="NoPermissionEditRecurringTransaction" xml:space="preserve">
+    <value>Você não tem permissão para alterar esta recorrência.</value>
+  </data>
+  <data name="RecurringEndDateBeforeStartDate" xml:space="preserve">
+    <value>A data final não pode ser anterior à data inicial.</value>
+  </data>
+  <data name="RecurringDayValueInvalid" xml:space="preserve">
+    <value>O dia deve estar entre 1 e 31 (dia fixo) ou entre 1 e 20 (dia útil).</value>
+  </data>
+  <data name="RecurringDayRuleInvalid" xml:space="preserve">
+    <value>Regra de dia inválida.</value>
+  </data>
+  <data name="RecurringAlreadyPaused" xml:space="preserve">
+    <value>A recorrência já está pausada.</value>
+  </data>
+  <data name="RecurringAlreadyActive" xml:space="preserve">
+    <value>A recorrência já está ativa.</value>
+  </data>
+  <data name="RecurringEnded" xml:space="preserve">
+    <value>A recorrência já terminou.</value>
+  </data>
 </root>

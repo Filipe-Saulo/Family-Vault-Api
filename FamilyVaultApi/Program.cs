@@ -191,6 +191,10 @@ builder.Services.AddScoped<ICategoryPurposeRepository, CategoryPurposeRepository
 //transaction
 builder.Services.AddScoped<ITransactionService, TransactionService>();
 builder.Services.AddScoped<ITransactionRepository, TransactionRepository>();
+//recurring transaction
+builder.Services.AddScoped<IRecurringTransactionService, RecurringTransactionService>();
+builder.Services.AddScoped<IRecurringTransactionRepository, RecurringTransactionRepository>();
+builder.Services.AddScoped<RecurringTransactionProcessor>();
 //transaction type
 builder.Services.AddScoped<ITransactionTypeService, TransactionTypeService>();
 builder.Services.AddScoped<ITransactionTypeRepository, TransactionTypeRepository>();

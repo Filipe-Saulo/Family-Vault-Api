@@ -190,6 +190,11 @@ namespace FamilyVaultApi.Repositories.Repository
             return await _context.Transactions.CountAsync(x => x.CategoryId == categoryId);
         }
 
+        public async Task<int> CountRecurringTransactionsAsync(int categoryId)
+        {
+            return await _context.RecurringTransactions.CountAsync(x => x.CategoryId == categoryId);
+        }
+
         public async Task<bool> IsAvailableToUserAsync(int categoryId, string userId)
         {
             return await _context.Categories
