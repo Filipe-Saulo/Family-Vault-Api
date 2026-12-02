@@ -673,4 +673,16 @@
   <data name="RecurringEnded" xml:space="preserve">
     <value>The recurring transaction has already ended.</value>
   </data>
+  <data name="AssistantTextRequired" xml:space="preserve">
+    <value>Say or type what you want to record.</value>
+  </data>
+  <data name="AssistantTextMax500" xml:space="preserve">
+    <value>The text must be at most 500 characters.</value>
+  </data>
+  <data name="AssistantUnavailable" xml:space="preserve">
+    <value>Voice entry is unavailable right now. Please try again later.</value>
+  </data>
+  <data name="AssistantDailyLimit" xml:space="preserve">
+    <value>You have reached the limit of {0} voice entries per day. Try again tomorrow.</value>
+  </data>
 </root>

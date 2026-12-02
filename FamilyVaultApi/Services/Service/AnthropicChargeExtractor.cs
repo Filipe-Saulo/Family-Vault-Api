@@ -264,7 +264,7 @@ namespace FamilyVaultApi.Services.Service
             return config;
         }
 
-        private static Effort ParseEffort(string effort) => effort.Trim().ToLowerInvariant() switch
+        internal static Effort ParseEffort(string effort) => effort.Trim().ToLowerInvariant() switch
         {
             "low" => Effort.Low,
             "medium" => Effort.Medium,

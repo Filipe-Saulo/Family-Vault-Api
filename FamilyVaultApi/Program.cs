@@ -237,7 +237,11 @@ if (!string.IsNullOrWhiteSpace(aiOptions.ApiKey))
         MaxRetries = aiOptions.MaxRetries
     });
     builder.Services.AddScoped<IChargeExtractor, AnthropicChargeExtractor>();
+    builder.Services.AddScoped<IAssistantInterpreter, AnthropicAssistantInterpreter>();
 }
+//assistant (cadastro por voz); sem Ai:ApiKey não há intérprete e a rota responde 503
+builder.Services.AddScoped<IAssistantService, AssistantService>();
+builder.Services.AddScoped<IAssistantRepository, AssistantRepository>();
 // Por fábrica: sem chave não há IChargeExtractor, e a validação de DI do ambiente Development recusaria o registro
 // direto. O worker só resolve o processador quando há extrator registrado.
 builder.Services.AddScoped(sp => ActivatorUtilities.CreateInstance<ChargeDocumentProcessor>(sp));

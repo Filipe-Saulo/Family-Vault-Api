@@ -22,6 +22,33 @@ namespace FamilyVaultApi.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("FamilyVaultApi.Data.Entities.AssistantRequest", b =>
+                {
+                    b.Property<int>("AssistantRequestId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("assistant_request_id");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("AssistantRequestId"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("AssistantRequestId");
+
+                    b.HasIndex("UserId", "CreatedAt")
+                        .HasDatabaseName("idx_assistant_requests_user_created");
+
+                    b.ToTable("assistant_requests", (string)null);
+                });
+
             modelBuilder.Entity("FamilyVaultApi.Data.Entities.Category", b =>
                 {
                     b.Property<int>("CategoryId")
@@ -1502,6 +1529,18 @@ namespace FamilyVaultApi.Migrations
                     b.HasKey("UserId", "LoginProvider", "Name");
 
                     b.ToTable("tb_user_tokens", (string)null);
+                });
+
+            modelBuilder.Entity("FamilyVaultApi.Data.Entities.AssistantRequest", b =>
+                {
+                    b.HasOne("FamilyVaultApi.Data.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_assistant_requests_user");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("FamilyVaultApi.Data.Entities.Category", b =>

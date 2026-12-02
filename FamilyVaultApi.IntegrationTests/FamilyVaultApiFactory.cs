@@ -36,6 +36,9 @@ namespace FamilyVaultApi.IntegrationTests
         // Extrator falso das contas por upload: o teste configura o resultado por marcador nos bytes
         public FakeChargeExtractor ChargeExtractor { get; } = new();
 
+        // Intérprete falso do cadastro por voz (a API real só o registra com Ai:ApiKey)
+        public FakeAssistantInterpreter AssistantInterpreter { get; } = new();
+
         // Gmail falso: o teste monta a caixa de e-mail e as autorizações
         public FakeGmailApiClient GmailClient { get; } = new();
 
@@ -99,6 +102,8 @@ namespace FamilyVaultApi.IntegrationTests
                 services.AddSingleton<IChargeExtractor>(ChargeExtractor);
                 services.AddHttpClient(FamilyVaultApi.Services.Service.FrankfurterExchangeRateSource.HttpClientName)
                     .ConfigurePrimaryHttpMessageHandler(() => Frankfurter);
+                services.RemoveAll<IAssistantInterpreter>();
+                services.AddSingleton<IAssistantInterpreter>(AssistantInterpreter);
                 services.RemoveAll<IGmailApiClient>();
                 services.AddSingleton<IGmailApiClient>(GmailClient);
             });
