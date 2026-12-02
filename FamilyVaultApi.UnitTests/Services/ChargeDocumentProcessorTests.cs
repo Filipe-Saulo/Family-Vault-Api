@@ -414,7 +414,7 @@ namespace FamilyVaultApi.UnitTests.Services
                 Amount = 150.25m,
                 DueDate = due
             });
-            _repository.Setup(r => r.FindPossibleDuplicateTransactionIdAsync(UserId, 150.25m, new DateTime(2026, 11, 25))).ReturnsAsync(42);
+            _repository.Setup(r => r.FindPossibleDuplicateTransactionIdAsync(UserId, 150.25m, new DateTime(2026, 11, 25), "BRL")).ReturnsAsync(42);
 
             await _processor.ProcessNextAsync(CancellationToken.None);
 
@@ -447,7 +447,7 @@ namespace FamilyVaultApi.UnitTests.Services
 
             await _processor.ProcessNextAsync(CancellationToken.None);
 
-            _repository.Verify(r => r.FindPossibleDuplicateTransactionIdAsync(It.IsAny<string>(), It.IsAny<decimal>(), It.IsAny<DateTime>()), Times.Never);
+            _repository.Verify(r => r.FindPossibleDuplicateTransactionIdAsync(It.IsAny<string>(), It.IsAny<decimal>(), It.IsAny<DateTime>(), It.IsAny<string>()), Times.Never);
             CapturedCharge.Should().NotBeNull();
         }
 

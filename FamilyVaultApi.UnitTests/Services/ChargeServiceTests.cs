@@ -36,6 +36,7 @@ namespace FamilyVaultApi.UnitTests.Services
         private readonly Mock<IChargeRepository> _repository = new();
         private readonly Mock<IGmailRepository> _gmailRepository = new();
         private readonly Mock<ITransactionService> _transactionService = new();
+        private readonly Mock<IExchangeRateService> _exchangeRates = new();
         private readonly ChargeProcessingOptions _options = new();
         private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 11, 10, 23, 59, 0, TimeSpan.Zero));
         private readonly ChargeService _service;
@@ -43,10 +44,11 @@ namespace FamilyVaultApi.UnitTests.Services
         public ChargeServiceTests()
         {
             _options.DailyLimits.PerUser = 3;
-            _service = new ChargeService(_repository.Object, _gmailRepository.Object, _transactionService.Object, Options.Create(_options), _time);
+            _service = new ChargeService(_repository.Object, _gmailRepository.Object, _transactionService.Object, _exchangeRates.Object, Options.Create(_options), _time);
 
             _repository.Setup(r => r.ExecuteInTransactionAsync(It.IsAny<Func<Task>>()))
                 .Returns((Func<Task> action) => action());
+            _repository.Setup(r => r.GetUserCurrencyAsync(It.IsAny<string>())).ReturnsAsync("BRL");
         }
 
         private static byte[] Pdf(string extra = "x") => Encoding.ASCII.GetBytes("%PDF-1.4 " + extra);
@@ -449,6 +451,260 @@ namespace FamilyVaultApi.UnitTests.Services
             Func<Task> act = () => _service.DismissAsync(9, null, ClaimsPrincipalTestHelper.CreateUser(UserId));
 
             await act.Should().ThrowAsync<NotFoundException>();
+        }
+
+        // ---------- Moeda: conta em moeda diferente da do usuário ----------
+
+        private void SetupCharge(string currency, decimal? amount, DateTime? due, string userCurrency = "BRL", int id = 9)
+        {
+            _repository.Setup(r => r.GetOwnerUserIdAsync(id)).ReturnsAsync(UserId);
+            _repository.Setup(r => r.GetUserCurrencyAsync(UserId)).ReturnsAsync(userCurrency);
+            _repository.Setup(r => r.GetResponseByIdAsync(id)).ReturnsAsync(new ChargeResponseDto
+            {
+                ChargeId = id,
+                Status = nameof(ChargeStatus.PendingReview),
+                Currency = currency,
+                Amount = amount,
+                DueDate = due
+            });
+        }
+
+        private void SetupRate(string from, string to, DateTime date, decimal rate, bool approximate = false) =>
+            _exchangeRates
+                .Setup(x => x.GetRateAsync(from, to, date, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new ExchangeRateResult(rate, approximate));
+
+        private CreateTransactionDto SetupCreate()
+        {
+            var holder = new CreateTransactionDto();
+            _transactionService.Setup(t => t.CreateAsync(It.IsAny<CreateTransactionDto>(), It.IsAny<System.Security.Claims.ClaimsPrincipal>()))
+                .Callback((CreateTransactionDto dto, System.Security.Claims.ClaimsPrincipal _) =>
+                {
+                    holder.Amount = dto.Amount;
+                    holder.OriginalAmount = dto.OriginalAmount;
+                    holder.OriginalCurrency = dto.OriginalCurrency;
+                })
+                .ReturnsAsync(new TransactionResponseDto { TransactionId = 55 });
+            _repository.Setup(r => r.TryConfirmAsync(9, 55)).ReturnsAsync(true);
+            return holder;
+        }
+
+        [Fact]
+        public async Task GetByIdAsync_ChargeInAnotherCurrency_ShouldShowTheConvertedAmountByTheDueDate()
+        {
+            SetupCharge("USD", 20m, new DateTime(2026, 11, 20));
+            SetupRate("USD", "BRL", new DateTime(2026, 11, 20), 5.52m);
+
+            var result = await _service.GetByIdAsync(9, ClaimsPrincipalTestHelper.CreateUser(UserId));
+
+            result.Currency.Should().Be("USD");
+            result.Amount.Should().Be(20m);
+            result.ConvertedAmount.Should().Be(110.40m);
+            result.UserCurrency.Should().Be("BRL");
+        }
+
+        [Fact]
+        public async Task GetByIdAsync_ChargeWithoutDueDate_ShouldConvertByTodaysRate()
+        {
+            SetupCharge("USD", 20m, null);
+            SetupRate("USD", "BRL", new DateTime(2026, 11, 10), 5m); // hoje no relógio do teste
+
+            var result = await _service.GetByIdAsync(9, ClaimsPrincipalTestHelper.CreateUser(UserId));
+
+            result.ConvertedAmount.Should().Be(100m);
+        }
+
+        [Fact]
+        public async Task GetByIdAsync_ChargeInTheUsersCurrency_ShouldNotConvertNorAskForRates()
+        {
+            SetupCharge("BRL", 20m, new DateTime(2026, 11, 20));
+
+            var result = await _service.GetByIdAsync(9, ClaimsPrincipalTestHelper.CreateUser(UserId));
+
+            result.ConvertedAmount.Should().BeNull();
+            result.UserCurrency.Should().BeNull();
+            _exchangeRates.Verify(x => x.GetRateAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<DateTime>(), It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task GetByIdAsync_WhenThereIsNoRateAtAll_ShouldReturnTheChargeWithoutConvertedAmount()
+        {
+            SetupCharge("USD", 20m, new DateTime(2026, 11, 20));
+            _exchangeRates
+                .Setup(x => x.GetRateAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync((ExchangeRateResult?)null);
+
+            var result = await _service.GetByIdAsync(9, ClaimsPrincipalTestHelper.CreateUser(UserId));
+
+            result.ChargeId.Should().Be(9);
+            result.ConvertedAmount.Should().BeNull();
+            result.UserCurrency.Should().Be("BRL");
+        }
+
+        [Fact]
+        public async Task GetAllAsync_WithChargesInOtherCurrencies_ShouldConvertEachAndLookUpEachRateOnce()
+        {
+            var due = new DateTime(2026, 11, 20);
+            _repository.Setup(r => r.GetAllAsync(UserId, It.IsAny<ChargeQueryRequestDto>())).ReturnsAsync(new PagedResult<ChargeResponseDto>
+            {
+                Items = new List<ChargeResponseDto>
+                {
+                    new() { ChargeId = 1, Currency = "USD", Amount = 10m, DueDate = due },
+                    new() { ChargeId = 2, Currency = "USD", Amount = 30m, DueDate = due },
+                    new() { ChargeId = 3, Currency = "BRL", Amount = 99m, DueDate = due }
+                }
+            });
+            SetupRate("USD", "BRL", due, 5m);
+
+            var page = await _service.GetAllAsync(new ChargeQueryRequestDto(), ClaimsPrincipalTestHelper.CreateUser(UserId));
+
+            page.Items.Select(c => c.ConvertedAmount).Should().Equal(50m, 150m, null);
+            _exchangeRates.Verify(x => x.GetRateAsync("USD", "BRL", due, It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        [Fact]
+        public async Task ConfirmAsync_WhenTheClientSendsTheConvertedAmount_ShouldKeepItAndStoreTheOriginal()
+        {
+            SetupCharge("USD", 20m, new DateTime(2026, 12, 5));
+            var created = SetupCreate();
+            var dto = ConfirmDto();
+            dto.Amount = 110.40m; // valor da revisão, já na moeda do usuário
+            dto.Currency = "BRL";
+
+            await _service.ConfirmAsync(9, dto, ClaimsPrincipalTestHelper.CreateUser(UserId));
+
+            created.Amount.Should().Be(110.40m);
+            created.OriginalAmount.Should().Be(20m);
+            created.OriginalCurrency.Should().Be("USD");
+            _exchangeRates.Verify(x => x.GetRateAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<DateTime>(), It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task ConfirmAsync_WithCurrencyEqualToTheUsersAndTheSameNumberAsTheCharge_ShouldNotConvert()
+        {
+            // O número igual ao da conta não decide nada: quem diz se já está convertido é a moeda enviada
+            SetupCharge("USD", 20m, new DateTime(2026, 12, 5));
+            var created = SetupCreate();
+            var dto = ConfirmDto();
+            dto.Amount = 20m;
+            dto.Currency = "brl";
+
+            await _service.ConfirmAsync(9, dto, ClaimsPrincipalTestHelper.CreateUser(UserId));
+
+            created.Amount.Should().Be(20m);
+            created.OriginalAmount.Should().Be(20m);
+            created.OriginalCurrency.Should().Be("USD");
+            _exchangeRates.Verify(x => x.GetRateAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<DateTime>(), It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task ConfirmAsync_WithCurrencyEqualToTheChargesAndADifferentNumber_ShouldConvertWhatWasSent()
+        {
+            SetupCharge("USD", 20m, new DateTime(2026, 12, 5));
+            SetupRate("USD", "BRL", new DateTime(2026, 11, 10), 5m);
+            var created = SetupCreate();
+            var dto = ConfirmDto();
+            dto.Amount = 30m;
+            dto.Currency = "USD";
+
+            await _service.ConfirmAsync(9, dto, ClaimsPrincipalTestHelper.CreateUser(UserId));
+
+            created.Amount.Should().Be(150m);
+            created.OriginalAmount.Should().Be(30m);
+            created.OriginalCurrency.Should().Be("USD");
+        }
+
+        [Theory]
+        [InlineData("XXX")]
+        [InlineData("EUR")] // aceita, mas nem a do usuário nem a da conta
+        public async Task ConfirmAsync_WithACurrencyThatIsNeitherTheUsersNorTheCharges_ShouldThrowBadRequest(string currency)
+        {
+            SetupCharge("USD", 20m, new DateTime(2026, 12, 5));
+            var dto = ConfirmDto();
+            dto.Currency = currency;
+
+            Func<Task> act = () => _service.ConfirmAsync(9, dto, ClaimsPrincipalTestHelper.CreateUser(UserId));
+
+            await act.Should().ThrowAsync<BadRequestException>();
+            _transactionService.Verify(t => t.CreateAsync(It.IsAny<CreateTransactionDto>(), It.IsAny<System.Security.Claims.ClaimsPrincipal>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task ConfirmAsync_WhenTheClientSendsTheOriginalAmount_ShouldConvertAtConfirmationTime()
+        {
+            SetupCharge("USD", 20m, new DateTime(2026, 12, 5));
+            SetupRate("USD", "BRL", new DateTime(2026, 11, 10), 5.52m); // cotação de hoje, não a do vencimento
+            var created = SetupCreate();
+            var dto = ConfirmDto();
+            dto.Amount = 20m;
+
+            await _service.ConfirmAsync(9, dto, ClaimsPrincipalTestHelper.CreateUser(UserId));
+
+            created.Amount.Should().Be(110.40m);
+            created.OriginalAmount.Should().Be(20m);
+            created.OriginalCurrency.Should().Be("USD");
+        }
+
+        [Fact]
+        public async Task ConfirmAsync_ConvertingToACurrencyWithoutCents_ShouldRoundToTheCurrencyDecimals()
+        {
+            SetupCharge("USD", 1m, new DateTime(2026, 12, 5), userCurrency: "JPY");
+            SetupRate("USD", "JPY", new DateTime(2026, 11, 10), 150.5m);
+            var created = SetupCreate();
+            var dto = ConfirmDto();
+            dto.Amount = 1m;
+
+            await _service.ConfirmAsync(9, dto, ClaimsPrincipalTestHelper.CreateUser(UserId));
+
+            created.Amount.Should().Be(151m);
+        }
+
+        [Fact]
+        public async Task ConfirmAsync_WithNoRateAtAll_ShouldThrowBadRequestAndCreateNothing()
+        {
+            SetupCharge("USD", 20m, new DateTime(2026, 12, 5));
+            _exchangeRates
+                .Setup(x => x.GetRateAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync((ExchangeRateResult?)null);
+            var dto = ConfirmDto();
+            dto.Amount = 20m;
+
+            Func<Task> act = () => _service.ConfirmAsync(9, dto, ClaimsPrincipalTestHelper.CreateUser(UserId));
+
+            await act.Should().ThrowAsync<BadRequestException>();
+            _transactionService.Verify(t => t.CreateAsync(It.IsAny<CreateTransactionDto>(), It.IsAny<System.Security.Claims.ClaimsPrincipal>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task ConfirmAsync_ChargeInTheUsersCurrency_ShouldNotStoreAnOriginal()
+        {
+            SetupCharge("BRL", 150.25m, new DateTime(2026, 12, 5));
+            var created = SetupCreate();
+
+            await _service.ConfirmAsync(9, ConfirmDto(), ClaimsPrincipalTestHelper.CreateUser(UserId));
+
+            created.Amount.Should().Be(150.25m);
+            created.OriginalAmount.Should().BeNull();
+            created.OriginalCurrency.Should().BeNull();
+        }
+
+        [Fact]
+        public async Task CheckDuplicateAsync_ShouldOnlyAskForCandidatesInTheChargeCurrency()
+        {
+            _repository.Setup(r => r.GetOwnerUserIdAsync(9)).ReturnsAsync(UserId);
+            _repository.Setup(r => r.GetResponseByIdAsync(9)).ReturnsAsync(new ChargeResponseDto
+            {
+                ChargeId = 9, Currency = "USD", Amount = 100m, DueDate = new DateTime(2026, 12, 5), Description = "Assinatura", Issuer = "Loja"
+            });
+            _repository
+                .Setup(r => r.GetDuplicateCandidatesAsync(UserId, 9, 100m, new DateTime(2026, 12, 5), "USD"))
+                .ReturnsAsync(new List<ChargeDuplicateCandidate>());
+
+            var result = await _service.CheckDuplicateAsync(9, ClaimsPrincipalTestHelper.CreateUser(UserId));
+
+            result.Matches.Should().BeEmpty();
+            _repository.Verify(r => r.GetDuplicateCandidatesAsync(UserId, 9, 100m, new DateTime(2026, 12, 5), "USD"), Times.Once);
+            _repository.Verify(r => r.GetDuplicateCandidatesAsync(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<decimal>(), It.IsAny<DateTime>(), "BRL"), Times.Never);
         }
     }
 }

@@ -5,6 +5,8 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using FamilyVaultApi.IntegrationTests.Http;
 using FamilyVaultApi.Services.IService;
 using Microsoft.Extensions.DependencyInjection;
@@ -37,6 +39,9 @@ namespace FamilyVaultApi.IntegrationTests
         // Gmail falso: o teste monta a caixa de e-mail e as autorizações
         public FakeGmailApiClient GmailClient { get; } = new();
 
+        // Frankfurter falsa: nenhum teste chama a internet; URL fora do formato lança UnexpectedFrankfurterRequestException
+        public FakeFrankfurterHandler Frankfurter { get; } = new();
+
         public FamilyVaultApiFactory(string? adminEmail, string? adminPassword, Action<DatabaseContext>? seedBeforeStartup = null,
             IDictionary<string, string?>? settings = null, Action<DbContextOptionsBuilder>? configureDatabase = null)
         {
@@ -66,6 +71,7 @@ namespace FamilyVaultApi.IntegrationTests
             // O worker concorreria com os requests no SQLite; os testes processam à mão.
             // Limites do dia folgados por padrão (usuários de teste são reaproveitados); o teste do limite sobrescreve.
             builder.UseSetting("Charges:Worker:Enabled", "false");
+            builder.UseSetting("ExchangeRates:WorkerEnabled", "false");
             builder.UseSetting("Charges:Worker:RetryDelaySeconds", "0");
             builder.UseSetting("Charges:DailyLimits:PerUser", "1000");
             builder.UseSetting("Charges:DailyLimits:Total", "100000");
@@ -86,10 +92,13 @@ namespace FamilyVaultApi.IntegrationTests
                 services.AddDbContext<DatabaseContext>(options =>
                 {
                     options.UseSqlite(_connectionString);
+                    options.ReplaceService<IModelCustomizer, SqliteDecimalAsDoubleCustomizer>();
                     _configureDatabase?.Invoke(options);
                 });
                 services.RemoveAll<IChargeExtractor>();
                 services.AddSingleton<IChargeExtractor>(ChargeExtractor);
+                services.AddHttpClient(FamilyVaultApi.Services.Service.FrankfurterExchangeRateSource.HttpClientName)
+                    .ConfigurePrimaryHttpMessageHandler(() => Frankfurter);
                 services.RemoveAll<IGmailApiClient>();
                 services.AddSingleton<IGmailApiClient>(GmailClient);
             });
@@ -117,6 +126,26 @@ namespace FamilyVaultApi.IntegrationTests
         }
 
         private DbContextOptions<DatabaseContext> BuildOptions() =>
-            new DbContextOptionsBuilder<DatabaseContext>().UseSqlite(_connectionString).Options;
+            new DbContextOptionsBuilder<DatabaseContext>().UseSqlite(_connectionString)
+                .ReplaceService<IModelCustomizer, SqliteDecimalAsDoubleCustomizer>().Options;
+    }
+
+    // O SQLite do EF não soma decimal (SUM do painel); só nos testes, as colunas decimal viram double no provedor
+    public class SqliteDecimalAsDoubleCustomizer : ModelCustomizer
+    {
+        public SqliteDecimalAsDoubleCustomizer(ModelCustomizerDependencies dependencies) : base(dependencies) { }
+
+        public override void Customize(ModelBuilder modelBuilder, DbContext context)
+        {
+            base.Customize(modelBuilder, context);
+
+            foreach (var property in modelBuilder.Model.GetEntityTypes().SelectMany(e => e.GetProperties()))
+            {
+                if (property.ClrType == typeof(decimal))
+                    property.SetValueConverter(new ValueConverter<decimal, double>(v => (double)v, v => (decimal)v));
+                else if (property.ClrType == typeof(decimal?))
+                    property.SetValueConverter(new ValueConverter<decimal?, double?>(v => v == null ? null : (double?)v.Value, v => v == null ? null : (decimal?)v.Value));
+            }
+        }
     }
 }

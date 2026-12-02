@@ -26,6 +26,7 @@ namespace FamilyVaultApi.UnitTests.Services
         private readonly Mock<IChargeRepository> _repository = new();
         private readonly Mock<IGmailRepository> _gmailRepository = new();
         private readonly Mock<ITransactionService> _transactionService = new();
+        private readonly Mock<IExchangeRateService> _exchangeRates = new();
         private readonly Mock<IGmailApiClient> _client = new();
         private readonly ChargeProcessingOptions _options = new();
         private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 11, 17, 12, 0, 0, TimeSpan.Zero));
@@ -53,9 +54,9 @@ namespace FamilyVaultApi.UnitTests.Services
         }
 
         private ChargeService NewService(bool withGmail) => withGmail
-            ? new ChargeService(_repository.Object, _gmailRepository.Object, _transactionService.Object, Options.Create(_options), _time,
+            ? new ChargeService(_repository.Object, _gmailRepository.Object, _transactionService.Object, _exchangeRates.Object, Options.Create(_options), _time,
                 new GmailDocumentFetcher(_gmailRepository.Object, _client.Object, _protector), _protector)
-            : new ChargeService(_repository.Object, _gmailRepository.Object, _transactionService.Object, Options.Create(_options), _time);
+            : new ChargeService(_repository.Object, _gmailRepository.Object, _transactionService.Object, _exchangeRates.Object, Options.Create(_options), _time);
 
         private InboundDocument SetupDocument(InboundDocumentSource source = InboundDocumentSource.Upload, string owner = UserId,
             InboundDocumentStatus status = InboundDocumentStatus.PasswordRequired, int passwordAttempts = 0, string? sender = null)
