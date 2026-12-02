@@ -25,18 +25,20 @@ namespace FamilyVaultApi.Services.Service
         private readonly IChargeRepository _repository;
         private readonly IGmailRepository _gmailRepository;
         private readonly ITransactionService _transactionService;
+        private readonly IExchangeRateService _exchangeRateService;
         private readonly ChargeProcessingOptions _options;
         private readonly TimeProvider _timeProvider;
         // Nulos sem o Gmail configurado: documento do Gmail não recebe senha e nenhuma senha é lembrada
         private readonly GmailDocumentFetcher? _gmailFetcher;
         private readonly GmailTokenProtector? _protector;
 
-        public ChargeService(IChargeRepository repository, IGmailRepository gmailRepository, ITransactionService transactionService, IOptions<ChargeProcessingOptions> options, TimeProvider timeProvider,
+        public ChargeService(IChargeRepository repository, IGmailRepository gmailRepository, ITransactionService transactionService, IExchangeRateService exchangeRateService, IOptions<ChargeProcessingOptions> options, TimeProvider timeProvider,
             GmailDocumentFetcher? gmailFetcher = null, GmailTokenProtector? protector = null)
         {
             _repository = repository;
             _gmailRepository = gmailRepository;
             _transactionService = transactionService;
+            _exchangeRateService = exchangeRateService;
             _options = options.Value;
             _timeProvider = timeProvider;
             _gmailFetcher = gmailFetcher;
@@ -97,15 +99,46 @@ namespace FamilyVaultApi.Services.Service
             query ??= new ChargeQueryRequestDto();
             NormalizePaging(query);
 
-            return await _repository.GetAllAsync(userId, query);
+            var page = await _repository.GetAllAsync(userId, query);
+            await FillConvertedAmountsAsync(page.Items, userId);
+            return page;
         }
 
         public async Task<ChargeResponseDto> GetByIdAsync(int id, ClaimsPrincipal userClaims)
         {
             await EnsureOwnerAsync(id, userClaims);
 
-            return await _repository.GetResponseByIdAsync(id)
+            var charge = await _repository.GetResponseByIdAsync(id)
                 ?? throw new NotFoundException(Messages.EntityCharge, id);
+
+            await FillConvertedAmountsAsync(new[] { charge }, GetCallerId(userClaims));
+            return charge;
+        }
+
+        // Conta em moeda diferente da do usuário: valor convertido pela cotação do vencimento (a mais recente se futuro ou sem vencimento)
+        private async Task FillConvertedAmountsAsync(IEnumerable<ChargeResponseDto> charges, string userId)
+        {
+            var list = charges?.ToList();
+            if (list == null || list.Count == 0)
+                return;
+
+            var userCurrency = await _repository.GetUserCurrencyAsync(userId) ?? Currencies.Default;
+            var today = _timeProvider.GetUtcNow().UtcDateTime.Date;
+            var rates = new Dictionary<(string Currency, DateTime Date), ExchangeRateResult?>();
+
+            foreach (var charge in list.Where(c => c.Currency != userCurrency))
+            {
+                charge.UserCurrency = userCurrency;
+                if (charge.Amount is not decimal amount)
+                    continue;
+
+                var date = charge.DueDate?.Date ?? today;
+                if (!rates.TryGetValue((charge.Currency, date), out var rate))
+                    rates[(charge.Currency, date)] = rate = await _exchangeRateService.GetRateAsync(charge.Currency, userCurrency, date, CancellationToken.None);
+
+                if (rate != null)
+                    charge.ConvertedAmount = Currencies.Round(amount * rate.Rate, userCurrency);
+            }
         }
 
         public async Task<PagedResult<ChargeFailureResponseDto>> GetFailuresAsync(PagedFilterDto query, ClaimsPrincipal userClaims)
@@ -129,14 +162,15 @@ namespace FamilyVaultApi.Services.Service
                 throw new BadRequestException(Messages.CategoryIdOrNewNameRequired);
 
             var ownerUserId = await EnsureOwnerAsync(id, userClaims);
-            await EnsurePendingReviewAsync(id);
+            var charge = await EnsurePendingReviewAsync(id);
+            var (amount, originalAmount, originalCurrency) = await ResolveAmountAsync(charge, ownerUserId, dto.Amount, dto.Currency);
 
             TransactionResponseDto? transaction = null;
 
             // Categoria nova (se houver), despesa e charge Confirmed na mesma transação de banco; se outro confirmou antes, desfaz tudo
             await _repository.ExecuteInTransactionAsync(async () =>
             {
-                transaction = await CreateExpenseAsync(ownerUserId, dto.Description, dto.Amount, dto.DueDate!.Value, dto.CategoryId, dto.NewCategoryName, userClaims);
+                transaction = await CreateExpenseAsync(ownerUserId, dto.Description, amount, dto.DueDate!.Value, dto.CategoryId, dto.NewCategoryName, userClaims, originalAmount, originalCurrency);
 
                 if (!await _repository.TryConfirmAsync(id, transaction.TransactionId))
                     throw new ConflictException(Messages.ChargeAlreadyHandled);
@@ -161,7 +195,7 @@ namespace FamilyVaultApi.Services.Service
             if (names.Count == 0)
                 return response;
 
-            var candidates = await _repository.GetDuplicateCandidatesAsync(ownerUserId, id, amount, dueDate);
+            var candidates = await _repository.GetDuplicateCandidatesAsync(ownerUserId, id, amount, dueDate, charge.Currency);
 
             response.Matches = candidates
                 .Where(c => new[] { c.Description, c.Issuer }
@@ -176,6 +210,7 @@ namespace FamilyVaultApi.Services.Service
                     Id = c.Id,
                     Description = c.Description ?? c.Issuer,
                     Amount = c.Amount,
+                    Currency = c.Currency,
                     Date = c.Date
                 })
                 .ToList();
@@ -226,10 +261,13 @@ namespace FamilyVaultApi.Services.Service
                 || (other.SuggestedCategoryId == null && string.IsNullOrWhiteSpace(other.SuggestedNewCategoryName)))
                 throw new BadRequestException(Messages.ChargeNotUsableAsExisting);
 
+            var (otherAmount, otherOriginalAmount, otherOriginalCurrency) = await ResolveAmountAsync(other, ownerUserId, other.Amount.Value);
+
             await _repository.ExecuteInTransactionAsync(async () =>
             {
-                transaction = await CreateExpenseAsync(ownerUserId, other.Description!, other.Amount.Value, other.DueDate.Value,
-                    other.SuggestedCategoryId, other.SuggestedCategoryId == null ? other.SuggestedNewCategoryName : null, userClaims);
+                transaction = await CreateExpenseAsync(ownerUserId, other.Description!, otherAmount, other.DueDate.Value,
+                    other.SuggestedCategoryId, other.SuggestedCategoryId == null ? other.SuggestedNewCategoryName : null, userClaims,
+                    otherOriginalAmount, otherOriginalCurrency);
 
                 if (!await _repository.TryConfirmAsync(otherId, transaction.TransactionId)
                     || !await _repository.TryConfirmAsync(id, transaction.TransactionId))
@@ -241,7 +279,7 @@ namespace FamilyVaultApi.Services.Service
 
         // Dentro de ExecuteInTransactionAsync: com nome novo, cria (ou reaproveita) a categoria de despesa do usuário antes da despesa
         private async Task<TransactionResponseDto> CreateExpenseAsync(string ownerUserId, string description, decimal amount, DateTime dueDate,
-            int? categoryId, string? newCategoryName, ClaimsPrincipal userClaims)
+            int? categoryId, string? newCategoryName, ClaimsPrincipal userClaims, decimal? originalAmount = null, string? originalCurrency = null)
         {
             var resolvedCategoryId = categoryId ?? await _repository.GetOrCreateExpenseCategoryAsync(ownerUserId, newCategoryName!);
 
@@ -252,8 +290,40 @@ namespace FamilyVaultApi.Services.Service
                 TransactionTypeId = (int)TransactionTypeCode.Expense,
                 Description = description,
                 Amount = amount,
-                TransactionDate = dueDate
+                TransactionDate = dueDate,
+                OriginalAmount = originalAmount,
+                OriginalCurrency = originalCurrency
             }, userClaims);
+        }
+
+        // Conta na moeda do usuário: o valor segue como veio. Em outra moeda a despesa nasce na moeda do usuário e guarda o
+        // original. `currency` é a moeda do valor enviado: a do usuário = já convertido (o original é o da conta); ausente ou a
+        // da conta = valor original, convertido aqui pela cotação de hoje (sem cotação nenhuma: 400); outra = 400
+        private async Task<(decimal Amount, decimal? OriginalAmount, string? OriginalCurrency)> ResolveAmountAsync(ChargeResponseDto charge, string ownerUserId, decimal amount, string? currency = null)
+        {
+            string? sentCurrency = null;
+            if (currency != null)
+            {
+                if (!Currencies.TryNormalize(currency, out var normalized))
+                    throw new BadRequestException(Messages.UnsupportedCurrency);
+                sentCurrency = normalized;
+            }
+
+            var userCurrency = await _repository.GetUserCurrencyAsync(ownerUserId) ?? Currencies.Default;
+            if (sentCurrency != null && sentCurrency != userCurrency && sentCurrency != charge.Currency)
+                throw new BadRequestException(Messages.UnsupportedCurrency);
+
+            if (charge.Currency == userCurrency || charge.Amount is not decimal chargeAmount)
+                return (amount, null, null);
+
+            if (sentCurrency == userCurrency)
+                return (amount, chargeAmount, charge.Currency);
+
+            var today = _timeProvider.GetUtcNow().UtcDateTime.Date;
+            var rate = await _exchangeRateService.GetRateAsync(charge.Currency, userCurrency, today, CancellationToken.None)
+                ?? throw new BadRequestException(Messages.NoExchangeRateAvailable);
+
+            return (Currencies.Round(amount * rate.Rate, userCurrency), amount, charge.Currency);
         }
 
         // Um nome contém o outro, sem diferenciar maiúsculas nem acentos
@@ -368,6 +438,7 @@ namespace FamilyVaultApi.Services.Service
                     Issuer = ChargeValidator.NormalizeText(string.IsNullOrWhiteSpace(dto.Issuer) ? document.Sender : dto.Issuer, 200),
                     Description = ChargeValidator.NormalizeText(dto.Description, 500),
                     Amount = dto.Amount,
+                    Currency = transaction.Currency,
                     DueDate = dto.DueDate.Value,
                     SuggestedCategoryId = categoryId,
                     Status = ChargeStatus.Confirmed,
@@ -443,13 +514,15 @@ namespace FamilyVaultApi.Services.Service
             return ownerUserId;
         }
 
-        private async Task EnsurePendingReviewAsync(int chargeId)
+        private async Task<ChargeResponseDto> EnsurePendingReviewAsync(int chargeId)
         {
             var charge = await _repository.GetResponseByIdAsync(chargeId)
                 ?? throw new NotFoundException(Messages.EntityCharge, chargeId);
 
             if (charge.Status != nameof(ChargeStatus.PendingReview))
                 throw new ConflictException(Messages.ChargeAlreadyHandled);
+
+            return charge;
         }
 
         private static string GetCallerId(ClaimsPrincipal userClaims)

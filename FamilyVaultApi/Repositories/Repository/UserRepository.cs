@@ -105,6 +105,8 @@ namespace FamilyVaultApi.Repositories.Repository
             entity.LastName = dto.LastName;
             entity.FullName = $"{dto.FirstName} {dto.LastName}";
             entity.Age = dto.Age;
+            if (dto.Currency != null)
+                entity.Currency = dto.Currency;
             entity.UpdatedAt = DateTime.UtcNow;
 
             await _context.SaveChangesAsync();
@@ -113,6 +115,18 @@ namespace FamilyVaultApi.Repositories.Repository
             await FillRolesAsync(new[] { updated });
 
             return updated;
+        }
+
+        public async Task SetCurrencyAsync(string userId, string currency)
+        {
+            var entity = await _context.Users.FindAsync(userId);
+            if (entity == null)
+                throw new NotFoundException(Messages.EntityUser, userId);
+
+            entity.Currency = currency;
+            entity.UpdatedAt = DateTime.UtcNow;
+
+            await _context.SaveChangesAsync();
         }
 
         // O login procura a conta pelo UserName, então o papel e o UserName mudam juntos.

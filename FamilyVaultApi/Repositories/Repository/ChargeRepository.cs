@@ -261,7 +261,7 @@ namespace FamilyVaultApi.Repositories.Repository
                 .FirstOrDefaultAsync();
         }
 
-        public async Task<List<ChargeDuplicateCandidate>> GetDuplicateCandidatesAsync(string userId, int chargeId, decimal amount, DateTime dueDate)
+        public async Task<List<ChargeDuplicateCandidate>> GetDuplicateCandidatesAsync(string userId, int chargeId, decimal amount, DateTime dueDate, string currency)
         {
             var from = new DateTime(dueDate.Year, dueDate.Month, 1);
             var to = from.AddMonths(1);
@@ -270,10 +270,12 @@ namespace FamilyVaultApi.Repositories.Repository
                 .AsNoTracking()
                 .Where(t => t.UserId == userId
                     && t.TransactionType.Code == "expense"
-                    && t.Amount == amount
+                    // Mesma moeda: pelo valor original quando a despesa veio de conta em outra moeda
+                    && ((t.OriginalCurrency == null && t.Currency == currency && t.Amount == amount)
+                        || (t.OriginalCurrency == currency && t.OriginalAmount == amount))
                     && t.TransactionDate >= from
                     && t.TransactionDate < to)
-                .Select(t => new { t.TransactionId, t.Description, t.Amount, t.TransactionDate })
+                .Select(t => new { t.TransactionId, t.Description, Amount = t.OriginalCurrency == null ? t.Amount : t.OriginalAmount!.Value, t.TransactionDate })
                 .ToListAsync();
 
             var charges = await _context.Charges
@@ -281,6 +283,7 @@ namespace FamilyVaultApi.Repositories.Repository
                 .Where(c => c.UserId == userId
                     && c.ChargeId != chargeId
                     && c.Status == ChargeStatus.PendingReview
+                    && c.Currency == currency
                     && c.Amount == amount
                     && c.DueDate >= from
                     && c.DueDate < to)
@@ -288,9 +291,17 @@ namespace FamilyVaultApi.Repositories.Repository
                 .ToListAsync();
 
             return transactions
-                .Select(t => new ChargeDuplicateCandidate("Transaction", t.TransactionId, t.Description, null, t.Amount, t.TransactionDate))
-                .Concat(charges.Select(c => new ChargeDuplicateCandidate("Charge", c.ChargeId, c.Description, c.Issuer, c.Amount!.Value, c.DueDate!.Value)))
+                .Select(t => new ChargeDuplicateCandidate("Transaction", t.TransactionId, t.Description, null, t.Amount, t.TransactionDate, currency))
+                .Concat(charges.Select(c => new ChargeDuplicateCandidate("Charge", c.ChargeId, c.Description, c.Issuer, c.Amount!.Value, c.DueDate!.Value, currency)))
                 .ToList();
+        }
+
+        public async Task<string> GetUserCurrencyAsync(string userId)
+        {
+            return await _context.Users
+                .Where(u => u.Id == userId)
+                .Select(u => u.Currency)
+                .FirstOrDefaultAsync() ?? Common.Currencies.Default;
         }
 
         public async Task<int> CountDocumentsStartedSinceAsync(DateTime since)
@@ -505,7 +516,7 @@ namespace FamilyVaultApi.Repositories.Repository
         }
 
         // Despesa do usuário com o mesmo valor e data a até 3 dias do vencimento; a de data mais próxima
-        public async Task<int?> FindPossibleDuplicateTransactionIdAsync(string userId, decimal amount, DateTime dueDate)
+        public async Task<int?> FindPossibleDuplicateTransactionIdAsync(string userId, decimal amount, DateTime dueDate, string currency)
         {
             var from = dueDate.Date.AddDays(-DuplicateWindowDays);
             var to = dueDate.Date.AddDays(DuplicateWindowDays + 1);
@@ -514,7 +525,9 @@ namespace FamilyVaultApi.Repositories.Repository
                 .AsNoTracking()
                 .Where(t => t.UserId == userId
                     && t.TransactionType.Code == "expense"
-                    && t.Amount == amount
+                    // Mesma moeda: pelo valor original quando a despesa veio de conta em outra moeda
+                    && ((t.OriginalCurrency == null && t.Currency == currency && t.Amount == amount)
+                        || (t.OriginalCurrency == currency && t.OriginalAmount == amount))
                     && t.TransactionDate >= from
                     && t.TransactionDate < to)
                 .Select(t => new { t.TransactionId, t.TransactionDate })
@@ -529,7 +542,7 @@ namespace FamilyVaultApi.Repositories.Repository
 
         // Outra charge PendingReview do usuário, mesmo valor, vencimento a até windowDays dias e mesmo remetente: sender igual (os dois
         // preenchidos) ou, se um dos dois não tem sender (upload), emissor igual sem diferenciar maiúsculas. A de vencimento mais próximo
-        public async Task<int?> FindPossibleDuplicateChargeIdAsync(string userId, decimal amount, DateTime dueDate, string? sender, string? issuer, int windowDays)
+        public async Task<int?> FindPossibleDuplicateChargeIdAsync(string userId, decimal amount, DateTime dueDate, string currency, string? sender, string? issuer, int windowDays)
         {
             var from = dueDate.Date.AddDays(-windowDays);
             var to = dueDate.Date.AddDays(windowDays + 1);
@@ -539,6 +552,7 @@ namespace FamilyVaultApi.Repositories.Repository
                 .AsNoTracking()
                 .Where(c => c.UserId == userId
                     && c.Status == ChargeStatus.PendingReview
+                    && c.Currency == currency
                     && c.Amount == amount
                     && c.DueDate >= from
                     && c.DueDate < to

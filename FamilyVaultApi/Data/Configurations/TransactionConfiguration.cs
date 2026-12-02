@@ -31,6 +31,24 @@ namespace FamilyVaultApi.Data.Configurations
                 .IsRequired()
                 .HasPrecision(15, 2);
 
+            builder.Property(t => t.Currency)
+                .HasColumnName("currency")
+                .IsRequired()
+                .IsUnicode(false)
+                .IsFixedLength()
+                .HasMaxLength(3)
+                .HasDefaultValue("BRL");
+
+            builder.Property(t => t.OriginalAmount)
+                .HasColumnName("original_amount")
+                .HasPrecision(18, 2);
+
+            builder.Property(t => t.OriginalCurrency)
+                .HasColumnName("original_currency")
+                .IsUnicode(false)
+                .IsFixedLength()
+                .HasMaxLength(3);
+
             builder.Property(t => t.TransactionDate)
                 .HasColumnName("transaction_date")
                 .HasDefaultValueSql("CAST(CURRENT_TIMESTAMP AS date)");

@@ -18,6 +18,8 @@ namespace FamilyVaultApi.Repositories.IRepository
 
         // Consulta
         Task<string?> GetOwnerUserIdAsync(int chargeId);
+        // Moeda atual do usuário; BRL se não existe
+        Task<string> GetUserCurrencyAsync(string userId);
         Task<(InboundDocumentSource Source, string? Sender)?> GetDocumentSenderAsync(int chargeId);
         Task<ChargeResponseDto?> GetResponseByIdAsync(int chargeId);
         Task<PagedResult<ChargeResponseDto>> GetAllAsync(string userId, ChargeQueryRequestDto query);
@@ -33,7 +35,7 @@ namespace FamilyVaultApi.Repositories.IRepository
         // Despesa (null se não existe ou não é de despesa) com a mesma projeção da listagem
         Task<TransactionResponseDto?> GetExpenseTransactionAsync(int transactionId);
         // Candidatas à duplicata: despesas do usuário e outras contas pendentes, mesmo valor e mês de vencimento
-        Task<List<ChargeDuplicateCandidate>> GetDuplicateCandidatesAsync(string userId, int chargeId, decimal amount, DateTime dueDate);
+        Task<List<ChargeDuplicateCandidate>> GetDuplicateCandidatesAsync(string userId, int chargeId, decimal amount, DateTime dueDate, string currency);
 
         // Worker
         Task<int> CountDocumentsStartedSinceAsync(DateTime since);
@@ -54,8 +56,8 @@ namespace FamilyVaultApi.Repositories.IRepository
         Task<bool> UserHasChargeWithBarcodeAsync(string userId, string barcode);
         // Outro anexo do mesmo e-mail já virou conta, pelo arquivo ou pelo corpo (ExternalId com o prefixo da mensagem)
         Task<bool> MessageHasChargeAsync(string userId, string messagePrefix);
-        Task<int?> FindPossibleDuplicateTransactionIdAsync(string userId, decimal amount, DateTime dueDate);
-        Task<int?> FindPossibleDuplicateChargeIdAsync(string userId, decimal amount, DateTime dueDate, string? sender, string? issuer, int windowDays);
+        Task<int?> FindPossibleDuplicateTransactionIdAsync(string userId, decimal amount, DateTime dueDate, string currency);
+        Task<int?> FindPossibleDuplicateChargeIdAsync(string userId, decimal amount, DateTime dueDate, string currency, string? sender, string? issuer, int windowDays);
 
         // PDF com senha
         Task MarkPasswordRequiredAsync(int documentId, string reason, DateTime now, bool keepContent);

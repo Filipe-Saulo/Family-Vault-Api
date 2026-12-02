@@ -48,7 +48,12 @@ namespace FamilyVaultApi.Services.Service
             await EnsureCategoryAllowsTransactionTypeAsync(dto.CategoryId, dto.TransactionTypeId);
             await EnsureCategoryAvailableToUserAsync(dto.CategoryId, dto.UserId);
 
-            return await _repository.AddAsync(dto);
+            // Toda transação nasce na moeda atual do dono, venha ou não moeda no corpo
+            var currency = await _repository.GetUserCurrencyAsync(dto.UserId!);
+            if (!Currencies.HasValidDecimals(dto.Amount, currency))
+                throw new BadRequestException(Messages.AmountDecimalsForCurrency(currency, Currencies.Decimals(currency)));
+
+            return await _repository.AddAsync(dto, currency);
         }
 
         public async Task<PagedResult<TransactionResponseDto>> GetAllAsync(TransactionQueryRequestDto query, ClaimsPrincipal userClaims)

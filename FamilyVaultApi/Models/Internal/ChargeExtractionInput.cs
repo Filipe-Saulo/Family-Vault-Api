@@ -27,6 +27,8 @@ namespace FamilyVaultApi.Models.Internal
         public string? Issuer { get; init; }
         public string? Description { get; init; }
         public decimal? Amount { get; init; }
+        // ISO 4217 da lista aceita; ausente ou fora dela = BRL
+        public string? Currency { get; init; }
         public DateTime? DueDate { get; init; }
         public string? Barcode { get; init; }
         public int? SuggestedCategoryId { get; init; }

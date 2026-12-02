@@ -187,7 +187,7 @@ This uses the `http` profile (`http://localhost:5090`), which is what the mobile
 | GET | `/api/charge` | Administrator, User — only the caller's own charges (with `suggestedNewCategoryName` in the request language when the AI proposes a new category); filter `status` (`PendingReview`, `Confirmed`, `Dismissed`) |
 | GET | `/api/charge/{id}` | Administrator, User — owner only (404 missing, 403 other user's) |
 | GET | `/api/charge/failures` | Administrator, User — the caller's documents that failed, with the visible reason |
-| POST | `/api/charge/{id}/confirm` | Administrator, User — owner only; `description`, `amount`, `dueDate` and exactly one of `categoryId` / `newCategoryName` (creates or reuses the user's expense category in the same transaction); creates the expense (date = due date), 201 with the transaction, 409 if already decided |
+| POST | `/api/charge/{id}/confirm` | Administrator, User — owner only; `description`, `amount`, optional `currency` (the currency of `amount`: the user's = already converted; absent or the bill's = original, converted at today's rate, 400 without any rate), `dueDate` and exactly one of `categoryId` / `newCategoryName` (creates or reuses the user's expense category in the same transaction); creates the expense (date = due date), 201 with the transaction, 409 if already decided |
 | GET | `/api/charge/{id}/duplicate-check` | Administrator, User — owner only; `{matches: [{kind: Transaction\|Charge, id, description, amount, date}]}`: same amount, due month and similar name (accent/case-insensitive) |
 | POST | `/api/charge/{id}/use-existing` | Administrator, User — owner only; exactly one of `transactionId` / `chargeId`; confirms this charge with an existing expense (or confirms the other pending charge and shares its expense); 200 with the transaction, 409 if already decided |
 | POST | `/api/charge/{id}/dismiss` | Administrator, User — owner only; optional `{ignoreSender}` (ignored for now), 204, 409 if already decided |
@@ -208,12 +208,21 @@ This uses the `http` profile (`http://localhost:5090`), which is what the mobile
 | GET | `/api/User` | `ManageUsers` permission — `search` matches name, e-mail or phone |
 | POST | `/api/User` | Administrator — creates an Administrator (e-mail) or a User (phone), `role` in the body |
 | GET | `/api/User/me` | Administrator, User — the caller's own profile |
-| PUT | `/api/User/{id}` | Administrator, the user themselves, or `ManageUsers` on a non-Administrator account (403 on an Administrator) |
+| PUT | `/api/User/me/currency` | Administrator, User — `{currency}` from `GET /api/currency`; 204, 400 outside the list (403 for the demo); only affects what is created afterwards |
+| PUT | `/api/User/{id}` | Administrator, the user themselves, or `ManageUsers` on a non-Administrator account (403 on an Administrator); optional `currency` |
 | DELETE | `/api/User/{id}` | Same as PUT; 409 for the last Administrator |
 | POST | `/api/User/{id}/password` | Administrator — sets a new password for the user (body `{password, passwordConfirm}`) and revokes their sessions |
 | GET | `/api/User/{userId}/permissions` | Administrator |
 | POST | `/api/User/{userId}/permissions` | Administrator — body `{permission}`, the number (`4`) or the name (`"ManageUsers"`) |
 | DELETE | `/api/User/{userId}/permissions/{permission}` | Administrator |
+
+### Currency
+
+| Method | Endpoint | Roles |
+|---|---|---|
+| GET | `/api/currency` | Authenticated — `[{code, decimals}]`: BRL, USD, EUR, GBP, JPY, CAD, AUD, CHF, CNY, MXN |
+
+Each user has a currency (`BRL` by default); every transaction is born in its owner's currency (the body of `POST`/`PUT /api/transaction` ignores any currency) and keeps it. Rates are the ECB reference rates (EUR base) from Frankfurter (`ExchangeRates:BaseUrl`), cached in `exchange_rates` and filled by a daily worker (`ExchangeRates:WorkerEnabled`). The dashboard converts each transaction at the rate of its own date and answers `currency` and `approximate`.
 
 ### Dashboard
 

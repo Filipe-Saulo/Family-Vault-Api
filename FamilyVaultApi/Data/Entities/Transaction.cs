@@ -8,6 +8,11 @@
         public int TransactionTypeId { get; set; }
         public string Description { get; set; }
         public decimal Amount { get; set; }
+        // Moeda do dono quando a transação nasceu; não muda com a troca de moeda do usuário
+        public string Currency { get; set; } = Common.Currencies.Default;
+        // Só quando veio de conta em outra moeda: o valor e a moeda lidos no documento
+        public decimal? OriginalAmount { get; set; }
+        public string? OriginalCurrency { get; set; }
         public DateTime TransactionDate { get; set; }
         public DateTime CreatedAt { get; set; }
         public DateTime? UpdatedAt { get; set; }

@@ -1,6 +1,6 @@
 using FamilyVaultApi.Data;
 using FamilyVaultApi.Models.Dto.Requests.Dashboard;
-using FamilyVaultApi.Models.Dto.Responses.Dashboard;
+using FamilyVaultApi.Models.Internal;
 using FamilyVaultApi.Models.Internal.Enums;
 using FamilyVaultApi.Repositories.IRepository;
 using Microsoft.EntityFrameworkCore;
@@ -16,7 +16,7 @@ namespace FamilyVaultApi.Repositories.Repository
             _context = context;
         }
 
-        public async Task<DashboardSummaryDto> GetSummaryAsync(DashboardQueryRequestDto query)
+        public async Task<List<DashboardAggregate>> GetAggregatesAsync(DashboardQueryRequestDto query)
         {
             var q = _context.Transactions.AsQueryable();
 
@@ -38,21 +38,12 @@ namespace FamilyVaultApi.Repositories.Repository
                 q = q.Where(x => x.TransactionDate < endDate);
             }
 
-            var expenseCode = TransactionTypeCode.Expense.ToString().ToLowerInvariant();
-            var incomeCode = TransactionTypeCode.Income.ToString().ToLowerInvariant();
-
-            var totalExpense = await q
-                .Where(x => x.TransactionType.Code == expenseCode)
-                .SumAsync(x => (decimal?)x.Amount) ?? 0;
-
-            var totalIncome = await q
-                .Where(x => x.TransactionType.Code == incomeCode)
-                .SumAsync(x => (decimal?)x.Amount) ?? 0;
-
-            var rawByCategory = await q
-                .GroupBy(x => new { x.CategoryId, x.Category.Description, x.TransactionTypeId, x.TransactionType.Code, x.TransactionType.Name })
+            var raw = await q
+                .GroupBy(x => new { x.TransactionDate, x.Currency, x.CategoryId, x.Category.Description, x.TransactionTypeId, x.TransactionType.Code, x.TransactionType.Name })
                 .Select(g => new
                 {
+                    g.Key.TransactionDate,
+                    g.Key.Currency,
                     g.Key.CategoryId,
                     g.Key.Description,
                     g.Key.TransactionTypeId,
@@ -60,28 +51,20 @@ namespace FamilyVaultApi.Repositories.Repository
                     g.Key.Name,
                     Total = g.Sum(x => x.Amount)
                 })
-                .OrderByDescending(x => x.Total)
                 .ToListAsync();
 
-            var byCategory = rawByCategory
-                .Select(x => new CategorySummaryItemDto
-                {
-                    CategoryId = x.CategoryId,
-                    CategoryDescription = x.Description,
-                    TransactionTypeId = x.TransactionTypeId,
-                    TransactionTypeCode = Enum.Parse<TransactionTypeCode>(x.Code, true),
-                    TransactionTypeName = x.Name,
-                    Total = x.Total
-                })
+            return raw
+                .Select(x => new DashboardAggregate(x.TransactionDate.Date, x.Currency, x.CategoryId, x.Description, x.TransactionTypeId,
+                    Enum.Parse<TransactionTypeCode>(x.Code, true), x.Name, x.Total))
                 .ToList();
+        }
 
-            return new DashboardSummaryDto
-            {
-                TotalIncome = totalIncome,
-                TotalExpense = totalExpense,
-                Balance = totalIncome - totalExpense,
-                ByCategory = byCategory
-            };
+        public async Task<string> GetUserCurrencyAsync(string userId)
+        {
+            return await _context.Users
+                .Where(u => u.Id == userId)
+                .Select(u => u.Currency)
+                .FirstOrDefaultAsync() ?? Common.Currencies.Default;
         }
     }
 }

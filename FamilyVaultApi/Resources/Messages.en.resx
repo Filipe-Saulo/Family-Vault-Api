@@ -628,4 +628,13 @@
   <data name="CannotUseSameCharge" xml:space="preserve">
     <value>The other bill must be different from this one.</value>
   </data>
+  <data name="UnsupportedCurrency" xml:space="preserve">
+    <value>Unsupported currency. Use BRL, USD, EUR, GBP, JPY, CAD, AUD, CHF, CNY or MXN.</value>
+  </data>
+  <data name="AmountDecimalsForCurrency" xml:space="preserve">
+    <value>The currency {0} accepts at most {1} decimal place(s).</value>
+  </data>
+  <data name="NoExchangeRateAvailable" xml:space="preserve">
+    <value>No exchange rate is available to convert this bill right now. Please try again later.</value>
+  </data>
 </root>

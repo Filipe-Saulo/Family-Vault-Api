@@ -6,7 +6,8 @@ namespace FamilyVaultApi.Repositories.IRepository
 {
     public interface ITransactionRepository
     {
-        Task<TransactionResponseDto> AddAsync(CreateTransactionDto dto);
+        Task<TransactionResponseDto> AddAsync(CreateTransactionDto dto, string currency);
+        Task<string> GetUserCurrencyAsync(string userId);
         Task<PagedResult<TransactionResponseDto>> GetAllAsync(TransactionQueryRequestDto query);
         Task<TransactionResponseDto> UpdateAsync(int id, UpdateTransactionDto dto);
         Task DeleteAsync(int id);

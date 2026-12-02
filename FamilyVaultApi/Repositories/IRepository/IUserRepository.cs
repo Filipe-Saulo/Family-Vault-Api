@@ -11,6 +11,7 @@ namespace FamilyVaultApi.Repositories.IRepository
         Task<PagedResult<UserResponseDto>> GetAllUsersAsync(UserQueryRequestDto query);
         Task<UserResponseDto> GetByIdAsync(string userId);
         Task<UserResponseDto> UpdateAsync(string userId, UpdateUserDto dto);
+        Task SetCurrencyAsync(string userId, string currency);
         Task DeleteAsync(string userId);
         Task ChangeRoleAsync(User user, string role, string userName, string? email, string? phoneNumber);
         Task<bool> IsLastAdministratorAsync(string userId);

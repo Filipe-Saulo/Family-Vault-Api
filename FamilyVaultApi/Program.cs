@@ -239,6 +239,17 @@ if (!string.IsNullOrWhiteSpace(aiOptions.ApiKey))
 builder.Services.AddScoped(sp => ActivatorUtilities.CreateInstance<ChargeDocumentProcessor>(sp));
 builder.Services.AddScoped(sp => ActivatorUtilities.CreateInstance<ChargeCategorySuggestionProcessor>(sp));
 builder.Services.AddHostedService<ChargeProcessingWorker>();
+//exchange rates (BCE via Frankfurter); o worker só liga com ExchangeRates:WorkerEnabled e nunca no ambiente Testing
+builder.Services.AddHttpClient(FrankfurterExchangeRateSource.HttpClientName, client =>
+{
+    client.BaseAddress = new Uri(builder.Configuration["ExchangeRates:BaseUrl"] ?? "https://api.frankfurter.dev/v1/");
+    client.Timeout = TimeSpan.FromSeconds(10);
+});
+builder.Services.AddScoped<IExchangeRateSource, FrankfurterExchangeRateSource>();
+builder.Services.AddScoped<IExchangeRateRepository, ExchangeRateRepository>();
+builder.Services.AddScoped<IExchangeRateService, ExchangeRateService>();
+if (!builder.Environment.IsEnvironment("Testing"))
+    builder.Services.AddHostedService<ExchangeRateWorker>();
 //dashboard
 builder.Services.AddScoped<IDashboardService, DashboardService>();
 builder.Services.AddScoped<IDashboardRepository, DashboardRepository>();

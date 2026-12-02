@@ -38,7 +38,9 @@ namespace FamilyVaultApi.Services.Service
               nota fiscal sem cobrança, propaganda e contrato são false, com os demais campos null.
             - issuer: quem cobra (empresa ou pessoa), como aparece no documento.
             - description: descrição curta para o lançamento da despesa, em português (ex.: "Conta de luz - outubro/2026").
-            - amount: valor total a pagar, em reais, número com ponto decimal (ex.: 1234.56). Sem valor legível, null.
+            - amount: valor total a pagar, na moeda do documento, número com ponto decimal (ex.: 1234.56). Sem valor legível, null.
+            - currency: o código ISO 4217 da moeda do valor (ex.: BRL, USD, EUR). Boleto e conta brasileira são BRL. Sem
+              moeda identificável, null.
             - dueDate: vencimento no formato YYYY-MM-DD. Sem vencimento legível, null.
             - barcode: a linha digitável (47 ou 48 dígitos), só os dígitos. Sem linha digitável legível, null.
               Não invente nem complete dígitos.
@@ -197,6 +199,7 @@ namespace FamilyVaultApi.Services.Service
                 Issuer = extracted.Issuer,
                 Description = extracted.Description,
                 Amount = extracted.Amount,
+                Currency = Currencies.TryNormalize(extracted.Currency, out var currency) ? currency : Currencies.Default,
                 DueDate = ParseDate(extracted.DueDate),
                 Barcode = extracted.Barcode,
                 SuggestedCategoryId = extracted.SuggestedCategoryId,
@@ -330,6 +333,7 @@ namespace FamilyVaultApi.Services.Service
                     issuer = Nullable("string"),
                     description = Nullable("string"),
                     amount = Nullable("number"),
+                    currency = Nullable("string"),
                     dueDate = Nullable("string"),
                     barcode = Nullable("string"),
                     suggestedCategoryId = Nullable("integer"),
@@ -338,7 +342,7 @@ namespace FamilyVaultApi.Services.Service
                 }),
                 ["required"] = JsonSerializer.SerializeToElement(new[]
                 {
-                    "isReadable", "isCharge", "issuer", "description", "amount", "dueDate", "barcode", "suggestedCategoryId",
+                    "isReadable", "isCharge", "issuer", "description", "amount", "currency", "dueDate", "barcode", "suggestedCategoryId",
                     "newCategoryNamePt", "newCategoryNameEn"
                 }),
                 ["additionalProperties"] = JsonSerializer.SerializeToElement(false)
@@ -392,6 +396,7 @@ namespace FamilyVaultApi.Services.Service
             public string? Issuer { get; init; }
             public string? Description { get; init; }
             public decimal? Amount { get; init; }
+            public string? Currency { get; init; }
             public string? DueDate { get; init; }
             public string? Barcode { get; init; }
             public int? SuggestedCategoryId { get; init; }

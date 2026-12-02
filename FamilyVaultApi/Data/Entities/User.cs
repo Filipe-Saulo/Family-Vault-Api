@@ -16,6 +16,9 @@ namespace FamilyVaultApi.Data.Entities
         // Usuário da demonstração pública, criado pelo DemoSeeder
         public bool IsDemo { get; set; }
 
+        // Moeda do usuário (ISO 4217, lista em Common/Currencies); vale para o que for criado depois da troca
+        public string Currency { get; set; } = Common.Currencies.Default;
+
         public virtual ICollection<Transaction> Transactions { get; set; }
 
     }

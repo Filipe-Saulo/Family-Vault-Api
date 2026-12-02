@@ -47,6 +47,14 @@ namespace FamilyVaultApi.Controllers
             return Ok(ApiResponse<UserResponseDto>.Ok(result));
         }
 
+        [HttpPut("me/currency")]
+        [Authorize(Roles = "Administrator, User")]
+        public async Task<IActionResult> UpdateMyCurrency([FromBody] UpdateCurrencyDto dto)
+        {
+            await _userService.UpdateMyCurrencyAsync(dto, User);
+            return NoContent();
+        }
+
         [HttpPut("{id}")]
         [Authorize(Roles = "Administrator, User")]
         public async Task<ActionResult<ApiResponse<UserResponseDto>>> UpdateUser([FromRoute] string id, [FromBody] UpdateUserDto dto)

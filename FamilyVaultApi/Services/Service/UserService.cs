@@ -142,7 +142,31 @@ namespace FamilyVaultApi.Services.Service
 
             await EnsureCanModifyUserAsync(userId, userClaims);
 
+            if (dto.Currency != null)
+                dto.Currency = NormalizeCurrency(dto.Currency);
+
             return await _userRepository.UpdateAsync(userId, dto);
+        }
+
+        // Só afeta o que for criado depois: o histórico e as recorrências mantêm a moeda delas
+        public async Task UpdateMyCurrencyAsync(UpdateCurrencyDto dto, ClaimsPrincipal userClaims)
+        {
+            if (dto == null)
+                throw new ArgumentNullException(nameof(dto));
+
+            var currentUserId = userClaims?.FindFirst("uid")?.Value;
+            if (string.IsNullOrWhiteSpace(currentUserId))
+                throw new UnauthorizedAccessException(Messages.UserNotAuthenticated);
+
+            await _userRepository.SetCurrencyAsync(currentUserId, NormalizeCurrency(dto.Currency));
+        }
+
+        private static string NormalizeCurrency(string? currency)
+        {
+            if (!Currencies.TryNormalize(currency, out var normalized))
+                throw new BadRequestException(Messages.UnsupportedCurrency);
+
+            return normalized;
         }
 
         public async Task DeleteUserAsync(string userId, ClaimsPrincipal userClaims)

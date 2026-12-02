@@ -13,5 +13,7 @@ namespace FamilyVaultApi.Models.Dto.Requests.User
         public string LastName { get; set; }
         [Range(0, 150, ErrorMessageResourceType = typeof(Messages), ErrorMessageResourceName = nameof(Messages.AgeRange))]
         public int Age { get; set; }
+        // Opcional: ausente mantém a moeda atual; fora da lista, 400
+        public string? Currency { get; set; }
     }
 }

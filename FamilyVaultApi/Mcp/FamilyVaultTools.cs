@@ -65,7 +65,9 @@ namespace FamilyVaultApi.Mcp
                 summary.Balance,
                 summary.ByCategory
                     .Select(c => new CategoryTotalResult(c.CategoryId, c.CategoryDescription, TypeCode(c.TransactionTypeCode), c.Total))
-                    .ToList());
+                    .ToList(),
+                summary.Currency,
+                summary.Approximate);
         }
 
         [McpServerTool(Name = "search_transactions", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
@@ -102,7 +104,8 @@ namespace FamilyVaultApi.Mcp
                     t.Amount,
                     TypeCode(t.TransactionType.Code),
                     t.Category.CategoryId,
-                    t.Category.Description)).ToList());
+                    t.Category.Description,
+                    t.Currency)).ToList());
         }
 
         [McpServerTool(Name = "list_categories", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
@@ -137,7 +140,8 @@ namespace FamilyVaultApi.Mcp
                     c.SuggestedCategoryId,
                     Untrusted(c.SuggestedNewCategoryName, MaxIssuerLength),
                     c.PossibleDuplicateTransactionId,
-                    c.PossibleDuplicateChargeId))
+                    c.PossibleDuplicateChargeId,
+                    c.Currency))
                 .ToList();
         }
 
@@ -193,13 +197,13 @@ namespace FamilyVaultApi.Mcp
 
     public record CategoryTotalResult(int CategoryId, string Category, string Type, decimal Total);
 
-    public record FinancialSummaryResult(decimal TotalIncome, decimal TotalExpense, decimal Balance, List<CategoryTotalResult> ByCategory);
+    public record FinancialSummaryResult(decimal TotalIncome, decimal TotalExpense, decimal Balance, List<CategoryTotalResult> ByCategory, string Currency, bool Approximate);
 
-    public record TransactionResult(int TransactionId, DateOnly Date, string Description, decimal Amount, string Type, int CategoryId, string Category);
+    public record TransactionResult(int TransactionId, DateOnly Date, string Description, decimal Amount, string Type, int CategoryId, string Category, string Currency);
 
     public record TransactionPageResult(int TotalCount, int Page, int PageSize, List<TransactionResult> Items);
 
     public record CategoryResult(int CategoryId, string Description, string Type, bool IsGlobal);
 
-    public record PendingChargeResult(int ChargeId, string Source, string? Issuer, string? Description, decimal? Amount, DateOnly? DueDate, int? SuggestedCategoryId, string? SuggestedNewCategoryName, int? PossibleDuplicateTransactionId, int? PossibleDuplicateChargeId);
+    public record PendingChargeResult(int ChargeId, string Source, string? Issuer, string? Description, decimal? Amount, DateOnly? DueDate, int? SuggestedCategoryId, string? SuggestedNewCategoryName, int? PossibleDuplicateTransactionId, int? PossibleDuplicateChargeId, string Currency);
 }
