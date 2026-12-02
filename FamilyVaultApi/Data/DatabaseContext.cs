@@ -27,6 +27,8 @@ namespace FamilyVaultApi.Data
         public DbSet<PersonalAccessToken> PersonalAccessTokens { get; set; }
         public DbSet<PdfSenderPassword> PdfSenderPasswords { get; set; }
         public DbSet<ExchangeRate> ExchangeRates { get; set; }
+        public DbSet<RecurringTransaction> RecurringTransactions { get; set; }
+        public DbSet<RecurringOccurrence> RecurringOccurrences { get; set; }
 
         public DatabaseContext(DbContextOptions options) : base(options)
         {
@@ -93,6 +95,8 @@ namespace FamilyVaultApi.Data
             modelBuilder.ApplyConfiguration(new PersonalAccessTokenConfiguration());
             modelBuilder.ApplyConfiguration(new PdfSenderPasswordConfiguration());
             modelBuilder.ApplyConfiguration(new ExchangeRateConfiguration());
+            modelBuilder.ApplyConfiguration(new RecurringTransactionConfiguration());
+            modelBuilder.ApplyConfiguration(new RecurringOccurrenceConfiguration());
 
             SeedData(modelBuilder);           
 

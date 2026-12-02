@@ -403,5 +403,29 @@ namespace FamilyVaultApi.Resources
         public static string AmountDecimalsForCurrency(object a0, object a1) => Format(nameof(AmountDecimalsForCurrency), a0, a1);
 
         public static string NoExchangeRateAvailable => Get(nameof(NoExchangeRateAvailable));
+
+        public static string EntityRecurringTransaction => Get(nameof(EntityRecurringTransaction));
+
+        public static string RecurringTransactionUpdated => Get(nameof(RecurringTransactionUpdated));
+
+        public static string RecurringTransactionPaused => Get(nameof(RecurringTransactionPaused));
+
+        public static string RecurringTransactionResumed => Get(nameof(RecurringTransactionResumed));
+
+        public static string NoPermissionListRecurringTransactions => Get(nameof(NoPermissionListRecurringTransactions));
+
+        public static string NoPermissionEditRecurringTransaction => Get(nameof(NoPermissionEditRecurringTransaction));
+
+        public static string RecurringEndDateBeforeStartDate => Get(nameof(RecurringEndDateBeforeStartDate));
+
+        public static string RecurringDayValueInvalid => Get(nameof(RecurringDayValueInvalid));
+
+        public static string RecurringDayRuleInvalid => Get(nameof(RecurringDayRuleInvalid));
+
+        public static string RecurringAlreadyPaused => Get(nameof(RecurringAlreadyPaused));
+
+        public static string RecurringAlreadyActive => Get(nameof(RecurringAlreadyActive));
+
+        public static string RecurringEnded => Get(nameof(RecurringEnded));
     }
 }

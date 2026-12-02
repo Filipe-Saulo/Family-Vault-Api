@@ -6,10 +6,12 @@ using FamilyVaultApi.Models.Dto.Requests.Category;
 using FamilyVaultApi.Models.Dto.Responses.Charge;
 using FamilyVaultApi.Models.Dto.Responses.Gmail;
 using FamilyVaultApi.Models.Dto.Requests.CategoryPurpose;
+using FamilyVaultApi.Models.Dto.Requests.RecurringTransaction;
 using FamilyVaultApi.Models.Dto.Requests.Transaction;
 using FamilyVaultApi.Models.Dto.Requests.TransactionType;
 using FamilyVaultApi.Models.Dto.Responses.Category;
 using FamilyVaultApi.Models.Dto.Responses.CategoryPurpose;
+using FamilyVaultApi.Models.Dto.Responses.RecurringTransactionResponse;
 using FamilyVaultApi.Models.Dto.Responses.TransactionResponse;
 using FamilyVaultApi.Models.Dto.Responses.TransactionType;
 using FamilyVaultApi.Models.Dto.Responses.User;
@@ -48,6 +50,7 @@ namespace FamilyVaultApi.Mapping
 
             CreateMap<CreateTransactionDto, Transaction>()
                 .ForMember(d => d.Currency, opt => opt.Ignore()) // a moeda do dono, definida pelo TransactionRepository
+                .ForMember(d => d.RecurringTransactionId, opt => opt.Ignore()) // só o RecurringTransactionProcessor preenche
                 .ForMember(d => d.CreatedAt, opt => opt.Ignore())
                 .ForMember(d => d.UpdatedAt, opt => opt.Ignore());
 
@@ -65,6 +68,27 @@ namespace FamilyVaultApi.Mapping
             CreateMap<Transaction, TransactionResponseDto>()
             .ForMember(d => d.Category, opt => opt.MapFrom(src => src.Category))
             .ForMember(d => d.TransactionType, opt => opt.MapFrom(src => src.TransactionType));
+
+            CreateMap<CreateRecurringTransactionDto, RecurringTransaction>()
+                .ForMember(d => d.RecurringTransactionId, opt => opt.Ignore())
+                .ForMember(d => d.Currency, opt => opt.Ignore()) // a moeda do dono, definida pelo RecurringTransactionRepository
+                .ForMember(d => d.Status, opt => opt.Ignore())
+                .ForMember(d => d.PausedReason, opt => opt.Ignore())
+                .ForMember(d => d.NextOccurrenceDate, opt => opt.Ignore())
+                .ForMember(d => d.CreatedAt, opt => opt.Ignore())
+                .ForMember(d => d.UpdatedAt, opt => opt.Ignore())
+                .ForMember(d => d.User, opt => opt.Ignore())
+                .ForMember(d => d.Category, opt => opt.Ignore())
+                .ForMember(d => d.TransactionType, opt => opt.Ignore())
+                .ForMember(d => d.Occurrences, opt => opt.Ignore())
+                .ForMember(d => d.Transactions, opt => opt.Ignore());
+
+            CreateMap<RecurringTransaction, RecurringTransactionResponseDto>()
+                .ForMember(d => d.DayRule, opt => opt.MapFrom(src => src.DayRule.ToString()))
+                .ForMember(d => d.Status, opt => opt.MapFrom(src => src.Status.ToString()))
+                .ForMember(d => d.PausedReason, opt => opt.MapFrom(src => src.PausedReason.HasValue ? src.PausedReason.Value.ToString() : null))
+                .ForMember(d => d.Category, opt => opt.MapFrom(src => src.Category))
+                .ForMember(d => d.TransactionType, opt => opt.MapFrom(src => src.TransactionType));
 
             CreateMap<CreateCategoryPurposeDto, CategoryPurpose>()
                 .ForMember(d => d.Code, opt => opt.Ignore())

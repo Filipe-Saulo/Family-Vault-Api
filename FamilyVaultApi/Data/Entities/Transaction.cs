@@ -14,6 +14,8 @@
         public decimal? OriginalAmount { get; set; }
         public string? OriginalCurrency { get; set; }
         public DateTime TransactionDate { get; set; }
+        // Só quando o RecurringTransactionProcessor gerou a transação
+        public int? RecurringTransactionId { get; set; }
         public DateTime CreatedAt { get; set; }
         public DateTime? UpdatedAt { get; set; }
 
@@ -21,5 +23,6 @@
         public virtual User User { get; set; }
         public virtual Category Category { get; set; }
         public virtual TransactionType TransactionType { get; set; }
+        public virtual RecurringTransaction? RecurringTransaction { get; set; }
     }
 }

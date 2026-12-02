@@ -139,7 +139,7 @@ namespace FamilyVaultApi.IntegrationTests.Http
         }
 
         [Fact]
-        public async Task ListTools_ShouldExposeOnlyTheFourReadOnlyTools()
+        public async Task ListTools_ShouldExposeOnlyTheFiveReadOnlyTools()
         {
             var (_, user) = await _api.NewUserClientAsync();
             var created = await CreateTokenAsync(user, "lista");
@@ -148,7 +148,7 @@ namespace FamilyVaultApi.IntegrationTests.Http
             var tools = await mcp.ListToolsAsync();
 
             tools.Select(t => t.Name).Should().BeEquivalentTo(
-                ["get_financial_summary", "search_transactions", "list_categories", "list_pending_charges"]);
+                ["get_financial_summary", "search_transactions", "list_categories", "list_pending_charges", "list_recurring_transactions"]);
             tools.Should().OnlyContain(t => t.ProtocolTool.Annotations!.ReadOnlyHint == true);
         }
 

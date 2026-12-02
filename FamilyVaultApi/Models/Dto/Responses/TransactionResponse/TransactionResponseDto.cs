@@ -14,6 +14,8 @@ namespace FamilyVaultApi.Models.Dto.Responses.TransactionResponse
         public decimal? OriginalAmount { get; set; }
         public string? OriginalCurrency { get; set; }
         public DateTime TransactionDate { get; set; }
+        // Só quando a transação foi gerada por uma recorrência (o app mostra o selo "Recorrente")
+        public int? RecurringTransactionId { get; set; }
 
 
         public string UserId { get; set; }

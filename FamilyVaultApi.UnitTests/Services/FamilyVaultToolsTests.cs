@@ -24,13 +24,14 @@ namespace FamilyVaultApi.UnitTests.Services
         private readonly Mock<ITransactionService> _transactionMock = new();
         private readonly Mock<ICategoryService> _categoryMock = new();
         private readonly Mock<IChargeService> _chargeMock = new();
+        private readonly Mock<IRecurringTransactionService> _recurringMock = new();
 
         // Principal como o esquema McpToken monta: só uid e escopo, sem papel
         private static ClaimsPrincipal McpPrincipal(string uid = UserId) =>
             new(new ClaimsIdentity([new Claim("uid", uid), new Claim("scope", "mcp:read")], McpTokenAuthenticationHandler.SchemeName));
 
         private FamilyVaultTools CreateTools(ClaimsPrincipal user) => new(
-            _dashboardMock.Object, _transactionMock.Object, _categoryMock.Object, _chargeMock.Object,
+            _dashboardMock.Object, _transactionMock.Object, _categoryMock.Object, _chargeMock.Object, _recurringMock.Object,
             HttpContextAccessorTestHelper.WithUser(user).Object);
 
         [Fact]

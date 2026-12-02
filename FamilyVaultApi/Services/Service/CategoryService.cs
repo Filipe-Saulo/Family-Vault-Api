@@ -59,7 +59,8 @@ namespace FamilyVaultApi.Services.Service
 
             var info = await EnsureCanModifyCategoryAsync(id, userClaims);
 
-            if (dto.CategoryPurposeId != info.CategoryPurposeId && await _categoryRepository.CountTransactionsAsync(id) > 0)
+            // Em uso por transação ou por recorrência
+            if (dto.CategoryPurposeId != info.CategoryPurposeId && await CountUsesAsync(id) > 0)
                 throw new ConflictException(Messages.CannotChangePurposeInUse);
 
             await EnsureDescriptionIsFreeAsync(dto.Description, info.UserId, id);
@@ -73,11 +74,18 @@ namespace FamilyVaultApi.Services.Service
         {
             await EnsureCanModifyCategoryAsync(id, userClaims);
 
-            var inUse = await _categoryRepository.CountTransactionsAsync(id);
+            var inUse = await CountUsesAsync(id);
             if (inUse > 0)
                 throw new ConflictException(Messages.CategoryInUse(inUse));
 
             await _categoryRepository.DeleteAsync(id);
+        }
+
+        // Transações mais recorrências que usam a categoria
+        private async Task<int> CountUsesAsync(int categoryId)
+        {
+            return await _categoryRepository.CountTransactionsAsync(categoryId)
+                + await _categoryRepository.CountRecurringTransactionsAsync(categoryId);
         }
 
         private static string? GetCallerId(ClaimsPrincipal userClaims)

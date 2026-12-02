@@ -1,5 +1,6 @@
 using FamilyVaultApi.Models.Dto.Requests.Charge;
 using FamilyVaultApi.Models.Dto.Requests.Dashboard;
+using FamilyVaultApi.Models.Dto.Requests.RecurringTransaction;
 using FamilyVaultApi.Models.Dto.Requests.Transaction;
 using FamilyVaultApi.Models.Internal.Enums;
 using FamilyVaultApi.Services.IService;
@@ -20,6 +21,7 @@ namespace FamilyVaultApi.Mcp
     {
         public const int TransactionsPageSize = 20;
         public const int MaxPendingCharges = 100;
+        public const int MaxRecurringTransactions = 100;
         public const int MaxSearchDescriptionLength = 100;
         public const int MaxPage = 500;
 
@@ -31,6 +33,7 @@ namespace FamilyVaultApi.Mcp
         private readonly ITransactionService _transactionService;
         private readonly ICategoryService _categoryService;
         private readonly IChargeService _chargeService;
+        private readonly IRecurringTransactionService _recurringTransactionService;
         private readonly IHttpContextAccessor _httpContextAccessor;
 
         public FamilyVaultTools(
@@ -38,12 +41,14 @@ namespace FamilyVaultApi.Mcp
             ITransactionService transactionService,
             ICategoryService categoryService,
             IChargeService chargeService,
+            IRecurringTransactionService recurringTransactionService,
             IHttpContextAccessor httpContextAccessor)
         {
             _dashboardService = dashboardService;
             _transactionService = transactionService;
             _categoryService = categoryService;
             _chargeService = chargeService;
+            _recurringTransactionService = recurringTransactionService;
             _httpContextAccessor = httpContextAccessor;
         }
 
@@ -145,6 +150,34 @@ namespace FamilyVaultApi.Mcp
                 .ToList();
         }
 
+        [McpServerTool(Name = "list_recurring_transactions", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
+        [Description("Lista as transações recorrentes mensais do usuário (salário, aluguel, assinaturas), com a regra do dia, a próxima data e o estado: Active, Paused ou Ended.")]
+        public async Task<List<RecurringTransactionResult>> ListRecurringTransactions()
+        {
+            var (user, uid) = Caller();
+
+            // UserId fixo: o GetAllAsync deixa o Administrator ver todos
+            var result = await _recurringTransactionService.GetAllAsync(
+                new RecurringTransactionQueryRequestDto { UserId = uid, PageNumber = 1, PageSize = MaxRecurringTransactions }, user);
+
+            return result.Items
+                .Select(r => new RecurringTransactionResult(
+                    r.RecurringTransactionId,
+                    r.Description,
+                    r.Amount,
+                    TypeCode(r.TransactionType.Code),
+                    r.Category.CategoryId,
+                    r.Category.Description,
+                    r.Currency,
+                    r.DayRule,
+                    r.DayValue,
+                    r.NextOccurrenceDate,
+                    r.EndDate,
+                    r.Status,
+                    r.PausedReason))
+                .ToList();
+        }
+
         // Corta no tamanho máximo (sem partir par substituto) e troca por espaço os caracteres de controle, de formato
         // (bidi, largura zero) e os separadores de linha e parágrafo
         public static string? Untrusted(string? value, int maxLength)
@@ -204,6 +237,8 @@ namespace FamilyVaultApi.Mcp
     public record TransactionPageResult(int TotalCount, int Page, int PageSize, List<TransactionResult> Items);
 
     public record CategoryResult(int CategoryId, string Description, string Type, bool IsGlobal);
+
+    public record RecurringTransactionResult(int RecurringTransactionId, string Description, decimal Amount, string Type, int CategoryId, string Category, string Currency, string DayRule, int DayValue, DateOnly? NextOccurrenceDate, DateOnly? EndDate, string Status, string? PausedReason);
 
     public record PendingChargeResult(int ChargeId, string Source, string? Issuer, string? Description, decimal? Amount, DateOnly? DueDate, int? SuggestedCategoryId, string? SuggestedNewCategoryName, int? PossibleDuplicateTransactionId, int? PossibleDuplicateChargeId, string Currency);
 }

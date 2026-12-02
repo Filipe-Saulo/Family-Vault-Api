@@ -4,7 +4,8 @@ using Microsoft.Extensions.Options;
 
 namespace FamilyVaultApi.Services.Service
 {
-    // Lê do banco a cada tick (sobrevive a reinício). Etapa 1: as verificações do Gmail (só com o Gmail configurado).
+    // Lê do banco a cada tick (sobrevive a reinício). Etapa 0: as recorrências vencidas (sempre, não depende da IA nem do Gmail).
+    // Etapa 1: as verificações do Gmail (só com o Gmail configurado).
     // Etapa 2: os documentos (só com IChargeExtractor registrado). Etapa 3: nova sugestão de categoria, um usuário por tick.
     public class ChargeProcessingWorker : BackgroundService
     {
@@ -34,6 +35,16 @@ namespace FamilyVaultApi.Services.Service
                 try
                 {
                     using var scope = _scopeFactory.CreateScope();
+
+                    try
+                    {
+                        await scope.ServiceProvider.GetRequiredService<RecurringTransactionProcessor>().ProcessDueAsync(stoppingToken);
+                    }
+                    catch (Exception ex) when (ex is not OperationCanceledException)
+                    {
+                        // Uma falha nas recorrências não pode travar as contas
+                        _logger.LogError(ex, "Falha ao gerar as transações recorrentes.");
+                    }
 
                     var scanProcessor = scope.ServiceProvider.GetService<GmailScanProcessor>();
                     if (scanProcessor != null)
