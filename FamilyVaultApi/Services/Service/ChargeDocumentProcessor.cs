@@ -300,15 +300,18 @@ namespace FamilyVaultApi.Services.Service
             var amount = ChargeValidator.ValidateAmount(result.Amount);
             var dueDate = ChargeValidator.ValidateDueDate(result.DueDate, document.ReceivedAt);
 
+            // Ausente ou fora da lista = BRL (boleto é sempre BRL)
+            var currency = Currencies.TryNormalize(result.Currency, out var normalizedCurrency) ? normalizedCurrency : Currencies.Default;
+
             var suggestion = ChargeSuggestionResolver.Resolve(result.SuggestedCategoryId, result.NewCategoryNamePt, result.NewCategoryNameEn, categories);
 
             int? possibleDuplicateId = null;
             if (amount.HasValue && dueDate.HasValue)
-                possibleDuplicateId = await _repository.FindPossibleDuplicateTransactionIdAsync(document.UserId, amount.Value, dueDate.Value);
+                possibleDuplicateId = await _repository.FindPossibleDuplicateTransactionIdAsync(document.UserId, amount.Value, dueDate.Value, currency);
 
             int? possibleDuplicateChargeId = null;
             if (amount.HasValue && dueDate.HasValue)
-                possibleDuplicateChargeId = await _repository.FindPossibleDuplicateChargeIdAsync(document.UserId, amount.Value, dueDate.Value,
+                possibleDuplicateChargeId = await _repository.FindPossibleDuplicateChargeIdAsync(document.UserId, amount.Value, dueDate.Value, currency,
                     document.Sender, ChargeValidator.NormalizeText(result.Issuer, 200), _options.DuplicateCharges.DueDateWindowDays);
 
             var charge = new Charge
@@ -317,6 +320,7 @@ namespace FamilyVaultApi.Services.Service
                 Issuer = ChargeValidator.NormalizeText(result.Issuer, 200),
                 Description = ChargeValidator.NormalizeText(result.Description, 500),
                 Amount = amount,
+                Currency = currency,
                 DueDate = dueDate,
                 Barcode = barcode,
                 SuggestedCategoryId = suggestion?.CategoryId,

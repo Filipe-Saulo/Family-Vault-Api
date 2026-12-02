@@ -26,6 +26,7 @@ namespace FamilyVaultApi.Data
         public DbSet<GmailOAuthState> GmailOAuthStates { get; set; }
         public DbSet<PersonalAccessToken> PersonalAccessTokens { get; set; }
         public DbSet<PdfSenderPassword> PdfSenderPasswords { get; set; }
+        public DbSet<ExchangeRate> ExchangeRates { get; set; }
 
         public DatabaseContext(DbContextOptions options) : base(options)
         {
@@ -91,6 +92,7 @@ namespace FamilyVaultApi.Data
             modelBuilder.ApplyConfiguration(new GmailOAuthStateConfiguration());
             modelBuilder.ApplyConfiguration(new PersonalAccessTokenConfiguration());
             modelBuilder.ApplyConfiguration(new PdfSenderPasswordConfiguration());
+            modelBuilder.ApplyConfiguration(new ExchangeRateConfiguration());
 
             SeedData(modelBuilder);           
 

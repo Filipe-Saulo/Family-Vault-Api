@@ -127,6 +127,55 @@ namespace FamilyVaultApi.UnitTests.Services
             await act.Should().ThrowAsync<SecurityException>();
         }
 
+        // ── Moeda ────────────────────────────────────────────────────────────
+
+        [Theory]
+        [InlineData("USD", "USD")]
+        [InlineData(" eur ", "EUR")]
+        [InlineData("jpy", "JPY")]
+        public async Task UpdateMyCurrencyAsync_WithSupportedCurrency_ShouldSaveItNormalized(string sent, string saved)
+        {
+            await _service.UpdateMyCurrencyAsync(new UpdateCurrencyDto { Currency = sent }, ClaimsPrincipalTestHelper.CreateUser("user-1"));
+
+            _repositoryMock.Verify(x => x.SetCurrencyAsync("user-1", saved), Times.Once);
+        }
+
+        [Theory]
+        [InlineData("XXX")]
+        [InlineData("BTC")]
+        [InlineData("")]
+        [InlineData(null)]
+        public async Task UpdateMyCurrencyAsync_WithCurrencyOutsideTheList_ShouldThrowBadRequest(string? sent)
+        {
+            Func<Task> act = () => _service.UpdateMyCurrencyAsync(new UpdateCurrencyDto { Currency = sent! }, ClaimsPrincipalTestHelper.CreateUser("user-1"));
+
+            await act.Should().ThrowAsync<BadRequestException>();
+            _repositoryMock.Verify(x => x.SetCurrencyAsync(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task UpdateUserAsync_WithCurrencyOutsideTheList_ShouldThrowBadRequestAndNotSave()
+        {
+            var dto = UpdateUserDtoBuilder.New().Build();
+            dto.Currency = "XXX";
+
+            Func<Task> act = () => _service.UpdateUserAsync("user-1", dto, ClaimsPrincipalTestHelper.CreateUser("user-1"));
+
+            await act.Should().ThrowAsync<BadRequestException>();
+            _repositoryMock.Verify(x => x.UpdateAsync(It.IsAny<string>(), It.IsAny<UpdateUserDto>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task UpdateUserAsync_WithoutCurrency_ShouldKeepItNullSoTheCurrentOneStays()
+        {
+            var dto = UpdateUserDtoBuilder.New().Build();
+            _repositoryMock.Setup(x => x.UpdateAsync("user-1", dto)).ReturnsAsync(new UserResponseDto());
+
+            await _service.UpdateUserAsync("user-1", dto, ClaimsPrincipalTestHelper.CreateUser("user-1"));
+
+            dto.Currency.Should().BeNull();
+        }
+
         [Fact]
         public async Task UpdateUserAsync_WhenUserUpdatesOwnAccount_ShouldSucceed()
         {

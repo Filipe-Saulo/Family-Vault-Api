@@ -1,5 +1,6 @@
 ﻿using FamilyVaultApi.Resources;
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 
 namespace FamilyVaultApi.Models.Dto.Requests.Transaction
 {
@@ -17,5 +18,10 @@ namespace FamilyVaultApi.Models.Dto.Requests.Transaction
         [Range(typeof(decimal), "0.01", "999999999", ParseLimitsInInvariantCulture = true, ErrorMessageResourceType = typeof(Messages), ErrorMessageResourceName = nameof(Messages.AmountRange))]
         public decimal Amount { get; set; }
         public DateTime TransactionDate { get; set; }
+        // Uso interno (conta em outra moeda confirmada): o corpo da requisição não preenche estes dois
+        [JsonIgnore]
+        public decimal? OriginalAmount { get; set; }
+        [JsonIgnore]
+        public string? OriginalCurrency { get; set; }
     }
 }

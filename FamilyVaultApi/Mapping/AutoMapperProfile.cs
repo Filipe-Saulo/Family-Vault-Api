@@ -47,6 +47,7 @@ namespace FamilyVaultApi.Mapping
             .ForMember(d => d.IsGlobal, opt => opt.MapFrom(src => src.UserId == null));
 
             CreateMap<CreateTransactionDto, Transaction>()
+                .ForMember(d => d.Currency, opt => opt.Ignore()) // a moeda do dono, definida pelo TransactionRepository
                 .ForMember(d => d.CreatedAt, opt => opt.Ignore())
                 .ForMember(d => d.UpdatedAt, opt => opt.Ignore());
 
@@ -75,6 +76,8 @@ namespace FamilyVaultApi.Mapping
                 .ForMember(d => d.Code, opt => opt.MapFrom(src => Enum.Parse<CategoryPurposeCode>(src.Code, true)));
 
             CreateMap<Charge, ChargeResponseDto>()
+                .ForMember(d => d.ConvertedAmount, opt => opt.Ignore()) // preenchidos pelo ChargeService
+                .ForMember(d => d.UserCurrency, opt => opt.Ignore())
                 .ForMember(d => d.DocumentId, opt => opt.MapFrom(src => src.InboundDocumentId))
                 .ForMember(d => d.Source, opt => opt.MapFrom(src => src.InboundDocument.Source.ToString()))
                 .ForMember(d => d.Status, opt => opt.MapFrom(src => src.Status.ToString()))

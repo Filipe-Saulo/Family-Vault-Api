@@ -628,4 +628,13 @@
   <data name="CannotUseSameCharge" xml:space="preserve">
     <value>A outra conta deve ser diferente desta.</value>
   </data>
+  <data name="UnsupportedCurrency" xml:space="preserve">
+    <value>Moeda não aceita. Use BRL, USD, EUR, GBP, JPY, CAD, AUD, CHF, CNY ou MXN.</value>
+  </data>
+  <data name="AmountDecimalsForCurrency" xml:space="preserve">
+    <value>A moeda {0} aceita no máximo {1} casa(s) decimal(is).</value>
+  </data>
+  <data name="NoExchangeRateAvailable" xml:space="preserve">
+    <value>Não há cotação disponível para converter o valor desta conta agora. Tente novamente mais tarde.</value>
+  </data>
 </root>

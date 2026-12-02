@@ -11,6 +11,8 @@ namespace FamilyVaultApi.Data.Entities
         public string? Issuer { get; set; }
         public string? Description { get; set; }
         public decimal? Amount { get; set; }
+        // Moeda lida no documento (boleto é sempre BRL)
+        public string Currency { get; set; } = Common.Currencies.Default;
         public DateTime? DueDate { get; set; }
         public string? Barcode { get; set; }
         public int? SuggestedCategoryId { get; set; }

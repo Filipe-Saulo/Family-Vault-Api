@@ -397,5 +397,11 @@ namespace FamilyVaultApi.Resources
         public static string ChargeNotUsableAsExisting => Get(nameof(ChargeNotUsableAsExisting));
 
         public static string CannotUseSameCharge => Get(nameof(CannotUseSameCharge));
+
+        public static string UnsupportedCurrency => Get(nameof(UnsupportedCurrency));
+
+        public static string AmountDecimalsForCurrency(object a0, object a1) => Format(nameof(AmountDecimalsForCurrency), a0, a1);
+
+        public static string NoExchangeRateAvailable => Get(nameof(NoExchangeRateAvailable));
     }
 }

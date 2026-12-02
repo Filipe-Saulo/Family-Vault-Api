@@ -1,5 +1,6 @@
 ﻿using AutoMapper;
 using AutoMapper.QueryableExtensions;
+using FamilyVaultApi.Common;
 using FamilyVaultApi.Data;
 using FamilyVaultApi.Data.Entities;
 using FamilyVaultApi.Exceptions;
@@ -24,9 +25,10 @@ namespace FamilyVaultApi.Repositories.Repository
             _mapper = mapper;
         }
 
-        public async Task<TransactionResponseDto> AddAsync(CreateTransactionDto dto)
+        public async Task<TransactionResponseDto> AddAsync(CreateTransactionDto dto, string currency)
         {
             var entity = _mapper.Map<Transaction>(dto);
+            entity.Currency = currency;
             entity.CreatedAt = DateTime.UtcNow;
 
             _context.Transactions.Add(entity);
@@ -102,9 +104,19 @@ namespace FamilyVaultApi.Repositories.Repository
             if (!await _context.TransactionTypes.AnyAsync(x => x.TransactionTypeId == dto.TransactionTypeId))
                 throw new NotFoundException(Messages.EntityTransactionType, dto.TransactionTypeId);
 
+            // A moeda da transação não muda: o valor novo tem de caber nas casas dela
+            if (!Currencies.HasValidDecimals(dto.Amount, entity.Currency))
+                throw new BadRequestException(Messages.AmountDecimalsForCurrency(entity.Currency, Currencies.Decimals(entity.Currency)));
+
             entity.CategoryId = dto.CategoryId;
             entity.TransactionTypeId = dto.TransactionTypeId;
             entity.Description = dto.Description;
+            // O usuário sobrescreveu o valor: o original da conta em outra moeda deixa de valer
+            if (entity.Amount != dto.Amount)
+            {
+                entity.OriginalAmount = null;
+                entity.OriginalCurrency = null;
+            }
             entity.Amount = dto.Amount;
             entity.TransactionDate = dto.TransactionDate;
 
@@ -152,6 +164,14 @@ namespace FamilyVaultApi.Repositories.Repository
         public async Task<bool> UserExistsAsync(string userId)
         {
             return await _context.Users.AnyAsync(x => x.Id == userId);
+        }
+
+        public async Task<string> GetUserCurrencyAsync(string userId)
+        {
+            return await _context.Users
+                .Where(x => x.Id == userId)
+                .Select(x => x.Currency)
+                .FirstOrDefaultAsync() ?? Currencies.Default;
         }
 
         public async Task<string?> GetOwnerUserIdAsync(int transactionId)

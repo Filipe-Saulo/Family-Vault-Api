@@ -14,5 +14,6 @@ namespace FamilyVaultApi.Models.Dto.Responses.User
         public string Email { get; set; }
         public int? Age { get; set; }
         public string? Role { get; set; }
+        public string Currency { get; set; } = Common.Currencies.Default;
     }
 }

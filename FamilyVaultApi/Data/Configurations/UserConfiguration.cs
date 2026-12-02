@@ -25,6 +25,14 @@ namespace FamilyVaultApi.Data.Configurations
             builder.Property(u => u.Age)
                 .HasColumnName("age");
 
+            builder.Property(u => u.Currency)
+                .HasColumnName("currency")
+                .IsRequired()
+                .IsUnicode(false)
+                .IsFixedLength()
+                .HasMaxLength(3)
+                .HasDefaultValue("BRL");
+
             builder.Property(u => u.RegisteredAt)
                 .HasColumnName("registered_at")
                 .HasDefaultValueSql("CURRENT_TIMESTAMP");

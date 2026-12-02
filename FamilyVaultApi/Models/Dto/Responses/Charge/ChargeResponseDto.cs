@@ -8,6 +8,11 @@ namespace FamilyVaultApi.Models.Dto.Responses.Charge
         public string? Issuer { get; set; }
         public string? Description { get; set; }
         public decimal? Amount { get; set; }
+        // Moeda lida no documento (boleto é sempre BRL)
+        public string Currency { get; set; } = Common.Currencies.Default;
+        // Moeda da conta diferente da do usuário: o valor convertido (cotação do vencimento, ou a mais recente se futuro) e a moeda dele
+        public decimal? ConvertedAmount { get; set; }
+        public string? UserCurrency { get; set; }
         public DateTime? DueDate { get; set; }
         public string? Barcode { get; set; }
         public int? SuggestedCategoryId { get; set; }

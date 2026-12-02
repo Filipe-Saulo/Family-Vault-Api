@@ -23,6 +23,13 @@ namespace FamilyVaultApi.Data.Configurations
             builder.Property(c => c.Issuer).HasColumnName("issuer").HasMaxLength(200);
             builder.Property(c => c.Description).HasColumnName("description").HasMaxLength(500);
             builder.Property(c => c.Amount).HasColumnName("amount").HasPrecision(15, 2);
+            builder.Property(c => c.Currency)
+                .HasColumnName("currency")
+                .IsRequired()
+                .IsUnicode(false)
+                .IsFixedLength()
+                .HasMaxLength(3)
+                .HasDefaultValue("BRL");
             builder.Property(c => c.DueDate).HasColumnName("due_date");
             builder.Property(c => c.Barcode).HasColumnName("barcode").HasMaxLength(48);
             builder.Property(c => c.SuggestedCategoryId).HasColumnName("suggested_category_id");

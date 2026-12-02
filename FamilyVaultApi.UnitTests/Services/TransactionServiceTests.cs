@@ -32,6 +32,7 @@ namespace FamilyVaultApi.UnitTests.Services
             _repositoryMock.Setup(x => x.GetOwnerUserIdAsync(It.IsAny<int>())).ReturnsAsync("user-1");
             _repositoryMock.Setup(x => x.UserExistsAsync(It.IsAny<string>())).ReturnsAsync(true);
             _categoryRepositoryMock.Setup(x => x.IsAvailableToUserAsync(It.IsAny<int>(), It.IsAny<string>())).ReturnsAsync(true);
+            _repositoryMock.Setup(x => x.GetUserCurrencyAsync(It.IsAny<string>())).ReturnsAsync("BRL");
 
             _service = new TransactionService(_repositoryMock.Object, _categoryRepositoryMock.Object, _transactionTypeRepositoryMock.Object);
         }
@@ -47,7 +48,7 @@ namespace FamilyVaultApi.UnitTests.Services
             Func<Task> act = () => _service.CreateAsync(dto, ClaimsPrincipalTestHelper.CreateAdmin());
 
             await act.Should().ThrowAsync<NotFoundException>();
-            _repositoryMock.Verify(x => x.AddAsync(It.IsAny<CreateTransactionDto>()), Times.Never);
+            _repositoryMock.Verify(x => x.AddAsync(It.IsAny<CreateTransactionDto>(), It.IsAny<string>()), Times.Never);
         }
 
         [Fact]
@@ -59,7 +60,7 @@ namespace FamilyVaultApi.UnitTests.Services
             Func<Task> act = () => _service.CreateAsync(dto, ClaimsPrincipalTestHelper.CreateUser("user-1"));
 
             await act.Should().ThrowAsync<BadRequestException>();
-            _repositoryMock.Verify(x => x.AddAsync(It.IsAny<CreateTransactionDto>()), Times.Never);
+            _repositoryMock.Verify(x => x.AddAsync(It.IsAny<CreateTransactionDto>(), It.IsAny<string>()), Times.Never);
         }
 
         [Fact]
@@ -103,14 +104,14 @@ namespace FamilyVaultApi.UnitTests.Services
             var expected = new TransactionResponseDto();
 
             _repositoryMock
-                .Setup(x => x.AddAsync(It.Is<CreateTransactionDto>(d => d.UserId == "user-1")))
+                .Setup(x => x.AddAsync(It.Is<CreateTransactionDto>(d => d.UserId == "user-1"), It.IsAny<string>()))
                 .ReturnsAsync(expected);
 
             var result = await _service.CreateAsync(dto, ClaimsPrincipalTestHelper.CreateUser("user-1"));
 
             result.Should().Be(expected);
             dto.UserId.Should().Be("user-1");
-            _repositoryMock.Verify(x => x.AddAsync(It.Is<CreateTransactionDto>(d => d.UserId == "user-1")), Times.Once);
+            _repositoryMock.Verify(x => x.AddAsync(It.Is<CreateTransactionDto>(d => d.UserId == "user-1"), It.IsAny<string>()), Times.Once);
         }
 
         [Fact]
@@ -131,7 +132,7 @@ namespace FamilyVaultApi.UnitTests.Services
             var expected = new TransactionResponseDto();
 
             _repositoryMock
-                .Setup(x => x.AddAsync(It.Is<CreateTransactionDto>(d => d.UserId == "target-user")))
+                .Setup(x => x.AddAsync(It.Is<CreateTransactionDto>(d => d.UserId == "target-user"), It.IsAny<string>()))
                 .ReturnsAsync(expected);
 
             var result = await _service.CreateAsync(dto, ClaimsPrincipalTestHelper.CreateAdmin());
@@ -171,7 +172,7 @@ namespace FamilyVaultApi.UnitTests.Services
             Func<Task> act = () => _service.CreateAsync(dto, ClaimsPrincipalTestHelper.CreateAdmin());
 
             await act.Should().ThrowAsync<BadRequestException>();
-            _repositoryMock.Verify(x => x.AddAsync(It.IsAny<CreateTransactionDto>()), Times.Never);
+            _repositoryMock.Verify(x => x.AddAsync(It.IsAny<CreateTransactionDto>(), It.IsAny<string>()), Times.Never);
         }
 
         [Fact]
@@ -181,11 +182,72 @@ namespace FamilyVaultApi.UnitTests.Services
             var expected = new TransactionResponseDto();
             _categoryRepositoryMock.Setup(x => x.GetPurposeCodeAsync(1)).ReturnsAsync(CategoryPurposeCode.Income);
             _transactionTypeRepositoryMock.Setup(x => x.GetCodeAsync(2)).ReturnsAsync(TransactionTypeCode.Income);
-            _repositoryMock.Setup(x => x.AddAsync(dto)).ReturnsAsync(expected);
+            _repositoryMock.Setup(x => x.AddAsync(dto, It.IsAny<string>())).ReturnsAsync(expected);
 
             var result = await _service.CreateAsync(dto, ClaimsPrincipalTestHelper.CreateAdmin());
 
             result.Should().Be(expected);
+        }
+
+        // ── Moeda do dono ────────────────────────────────────────────────────
+
+        [Fact]
+        public async Task CreateAsync_AsUser_ShouldCreateInTheOwnersCurrency()
+        {
+            _repositoryMock.Setup(x => x.GetUserCurrencyAsync("user-1")).ReturnsAsync("EUR");
+            var dto = CreateTransactionDtoBuilder.New().WithAmount(10.50m).Build();
+            _repositoryMock.Setup(x => x.AddAsync(It.IsAny<CreateTransactionDto>(), It.IsAny<string>())).ReturnsAsync(new TransactionResponseDto());
+
+            await _service.CreateAsync(dto, ClaimsPrincipalTestHelper.CreateUser("user-1"));
+
+            _repositoryMock.Verify(x => x.AddAsync(dto, "EUR"), Times.Once);
+        }
+
+        [Fact]
+        public async Task CreateAsync_AsAdminForAnotherUser_ShouldUseThatUsersCurrencyNotTheAdmins()
+        {
+            _repositoryMock.Setup(x => x.GetUserCurrencyAsync("target-user")).ReturnsAsync("USD");
+            _repositoryMock.Setup(x => x.GetUserCurrencyAsync("admin-1")).ReturnsAsync("GBP");
+            var dto = CreateTransactionDtoBuilder.New().WithUserId("target-user").WithAmount(10m).Build();
+            _repositoryMock.Setup(x => x.AddAsync(It.IsAny<CreateTransactionDto>(), It.IsAny<string>())).ReturnsAsync(new TransactionResponseDto());
+
+            await _service.CreateAsync(dto, ClaimsPrincipalTestHelper.CreateAdmin("admin-1"));
+
+            _repositoryMock.Verify(x => x.AddAsync(dto, "USD"), Times.Once);
+        }
+
+        [Fact]
+        public async Task CreateAsync_WhenTheCurrencyHasNoCents_ShouldRejectAmountWithCents()
+        {
+            _repositoryMock.Setup(x => x.GetUserCurrencyAsync("user-1")).ReturnsAsync("JPY");
+            var dto = CreateTransactionDtoBuilder.New().WithAmount(100.50m).Build();
+
+            Func<Task> act = () => _service.CreateAsync(dto, ClaimsPrincipalTestHelper.CreateUser("user-1"));
+
+            await act.Should().ThrowAsync<BadRequestException>();
+            _repositoryMock.Verify(x => x.AddAsync(It.IsAny<CreateTransactionDto>(), It.IsAny<string>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task CreateAsync_WhenTheCurrencyHasNoCents_ShouldAcceptAWholeAmount()
+        {
+            _repositoryMock.Setup(x => x.GetUserCurrencyAsync("user-1")).ReturnsAsync("JPY");
+            var dto = CreateTransactionDtoBuilder.New().WithAmount(1500m).Build();
+            _repositoryMock.Setup(x => x.AddAsync(It.IsAny<CreateTransactionDto>(), It.IsAny<string>())).ReturnsAsync(new TransactionResponseDto());
+
+            await _service.CreateAsync(dto, ClaimsPrincipalTestHelper.CreateUser("user-1"));
+
+            _repositoryMock.Verify(x => x.AddAsync(dto, "JPY"), Times.Once);
+        }
+
+        [Fact]
+        public async Task CreateAsync_WithMoreThanTwoDecimalsInBrl_ShouldThrowBadRequestException()
+        {
+            var dto = CreateTransactionDtoBuilder.New().WithAmount(10.005m).Build();
+
+            Func<Task> act = () => _service.CreateAsync(dto, ClaimsPrincipalTestHelper.CreateUser("user-1"));
+
+            await act.Should().ThrowAsync<BadRequestException>();
         }
 
         // ── GetAllAsync ──────────────────────────────────────────────────────
