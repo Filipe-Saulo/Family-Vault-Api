@@ -348,7 +348,11 @@ def build_cases():
                 due=None, line=None, info=[("Emitida em", "02/11/2026"), ("Forma de pagamento", "Cartão de débito - PAGO")],
                 items=[("Arroz 5 kg", "R$ 27,90"), ("Feijão 1 kg", "R$ 8,49"), ("Café 500 g", "R$ 19,90"),
                        ("Total", "R$ 56,29")])
-    add("nota-fiscal-png", "not_charge", "png", nota, not_charge(nota), "cupom já pago, imagem")
+    # Nota fiscal com total vira conta para revisar, mesmo já paga; sem vencimento, vale a data de emissão
+    add("nota-fiscal-png", "charge", "png", nota,
+        {"isCharge": True, "issuerKeywords": ["supermercado"], "amount": 56.29, "dueDate": "2026-11-02",
+         "barcode": None, "categoryIds": [2]},
+        "nota fiscal já paga, imagem: vira conta com o total e a data de emissão")
 
     promo = dict(issuer="Loja Exemplo Móveis", title="Black Friday: sofá 3 lugares por 10x de R$ 199,90", amount=None,
                  due=None, line=None, info=[("Oferta válida até", "30/11/2026")],
