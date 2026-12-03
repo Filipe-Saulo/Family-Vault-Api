@@ -2,6 +2,7 @@ using FamilyVaultApi.Common;
 using FamilyVaultApi.Data;
 using FamilyVaultApi.Data.Entities;
 using FamilyVaultApi.Models.Internal;
+using FamilyVaultApi.Models.Internal.Enums;
 using FamilyVaultApi.Repositories.IRepository;
 using Microsoft.EntityFrameworkCore;
 
@@ -56,6 +57,14 @@ namespace FamilyVaultApi.Repositories.Repository
                 .Where(x => x.Id == userId)
                 .Select(x => x.Currency)
                 .FirstOrDefaultAsync() ?? Currencies.Default;
+        }
+
+        public async Task<List<RecurringTransaction>> GetActiveRecurringsAsync(string userId)
+        {
+            return await _context.RecurringTransactions
+                .AsNoTracking()
+                .Where(r => r.UserId == userId && r.Status == RecurringStatus.Active)
+                .ToListAsync();
         }
     }
 }
