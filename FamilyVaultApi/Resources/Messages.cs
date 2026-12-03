@@ -418,6 +418,8 @@ namespace FamilyVaultApi.Resources
 
         public static string RecurringEndDateBeforeStartDate => Get(nameof(RecurringEndDateBeforeStartDate));
 
+        public static string RecurringStartDateTooOld => Get(nameof(RecurringStartDateTooOld));
+
         public static string RecurringDayValueInvalid => Get(nameof(RecurringDayValueInvalid));
 
         public static string RecurringDayRuleInvalid => Get(nameof(RecurringDayRuleInvalid));
