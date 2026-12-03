@@ -28,6 +28,8 @@ namespace FamilyVaultApi.Repositories.IRepository
         // Processor
         // Active com next_occurrence_date <= today, com Category (e a finalidade) e TransactionType carregados
         Task<List<RecurringTransaction>> GetDueAsync(DateOnly today, int take);
+        // Uma recorrência com o que a geração precisa (categoria, propósito, tipo), sem rastreamento
+        Task<RecurringTransaction?> GetForGenerationAsync(int id);
         // Uma ocorrência numa transação de banco: reserva o mês (UPDATE condicional na data esperada), insere a
         // ocorrência (índice único), cria a transação e avança para followingDate (nula: Ended)
         Task<RecurringGenerationResult> GenerateAsync(RecurringTransaction recurring, DateOnly occurrenceDate, DateOnly? followingDate, RecurringStatus statusAfter);

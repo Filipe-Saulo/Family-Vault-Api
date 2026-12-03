@@ -215,6 +215,15 @@ namespace FamilyVaultApi.Repositories.Repository
                 .ToListAsync();
         }
 
+        public async Task<RecurringTransaction?> GetForGenerationAsync(int id)
+        {
+            return await _context.RecurringTransactions
+                .AsNoTracking()
+                .Include(x => x.Category).ThenInclude(c => c.Purpose)
+                .Include(x => x.TransactionType)
+                .FirstOrDefaultAsync(x => x.RecurringTransactionId == id);
+        }
+
         public async Task<RecurringGenerationResult> GenerateAsync(RecurringTransaction recurring, DateOnly occurrenceDate, DateOnly? followingDate, RecurringStatus statusAfter)
         {
             var id = recurring.RecurringTransactionId;

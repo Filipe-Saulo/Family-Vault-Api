@@ -18,10 +18,12 @@ namespace FamilyVaultApi.Services.Service
         private readonly ICategoryRepository _categoryRepository;
         private readonly ITransactionTypeRepository _transactionTypeRepository;
         private readonly TimeProvider _timeProvider;
+        private readonly RecurringTransactionProcessor _processor;
 
         public RecurringTransactionService(IRecurringTransactionRepository repository, ICategoryRepository categoryRepository,
-            ITransactionTypeRepository transactionTypeRepository, TimeProvider timeProvider)
+            ITransactionTypeRepository transactionTypeRepository, TimeProvider timeProvider, RecurringTransactionProcessor processor)
         {
+            _processor = processor;
             _repository = repository;
             _categoryRepository = categoryRepository;
             _transactionTypeRepository = transactionTypeRepository;
@@ -61,7 +63,8 @@ namespace FamilyVaultApi.Services.Service
             // Início no passado (até 12 meses) gera os meses desde o início: o processador recupera os atrasados
             var next = RecurringDateCalculator.NextOccurrence(dto.DayRule, dto.DayValue, dto.StartDate, dto.EndDate);
 
-            return await _repository.AddAsync(dto, currency, next.HasValue ? RecurringStatus.Active : RecurringStatus.Ended, next);
+            var created = await _repository.AddAsync(dto, currency, next.HasValue ? RecurringStatus.Active : RecurringStatus.Ended, next);
+            return await GenerateDueNowAsync(created, next);
         }
 
         public async Task<PagedResult<RecurringTransactionResponseDto>> GetAllAsync(RecurringTransactionQueryRequestDto query, ClaimsPrincipal userClaims)
@@ -129,7 +132,19 @@ namespace FamilyVaultApi.Services.Service
                 status = next.HasValue ? RecurringStatus.Active : RecurringStatus.Ended;
             }
 
-            return await _repository.UpdateAsync(id, dto, status, next);
+            var updated = await _repository.UpdateAsync(id, dto, status, next);
+            return await GenerateDueNowAsync(updated, next);
+        }
+
+        // Meses já vencidos (início no passado) saem na hora, e a resposta traz a próxima data depois deles
+        private async Task<RecurringTransactionResponseDto> GenerateDueNowAsync(RecurringTransactionResponseDto saved, DateOnly? next)
+        {
+            if (!next.HasValue || next.Value > RecurringDateCalculator.Today(_timeProvider))
+                return saved;
+
+            // Relida sempre: mesmo sem gerar, o processador pode ter avançado a data, encerrado ou pausado
+            await _processor.ProcessNowAsync(saved.RecurringTransactionId);
+            return await _repository.GetByIdAsync(saved.RecurringTransactionId);
         }
 
         public async Task<RecurringTransactionResponseDto> PauseAsync(int id, ClaimsPrincipal userClaims)
