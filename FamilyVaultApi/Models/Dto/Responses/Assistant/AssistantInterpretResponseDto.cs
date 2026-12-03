@@ -32,5 +32,21 @@ namespace FamilyVaultApi.Models.Dto.Responses.Assistant
         public int? DayValue { get; set; }
         public DateOnly? StartDate { get; set; }
         public DateOnly? EndDate { get; set; }
+        // Recurring com categoria: a recorrente ativa do usuário na mesma categoria e tipo; nulo se não houver
+        public AssistantExistingRecurringDto? ExistingRecurring { get; set; }
+    }
+
+    public class AssistantExistingRecurringDto
+    {
+        public int RecurringTransactionId { get; set; }
+        public string Description { get; set; } = string.Empty;
+        public decimal Amount { get; set; }
+        public string Currency { get; set; } = string.Empty;
+        [JsonConverter(typeof(JsonStringEnumConverter))]
+        public DayRule DayRule { get; set; }
+        public int DayValue { get; set; }
+        public DateOnly StartDate { get; set; }
+        public DateOnly? EndDate { get; set; }
+        public DateOnly? NextOccurrenceDate { get; set; }
     }
 }

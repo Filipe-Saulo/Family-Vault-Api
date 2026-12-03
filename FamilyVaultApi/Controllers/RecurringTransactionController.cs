@@ -53,6 +53,14 @@ namespace FamilyVaultApi.Controllers
             return Ok(ApiResponse<RecurringTransactionResponseDto>.Ok(result, Messages.RecurringTransactionUpdated));
         }
 
+        [HttpPost("{id:int}/replace")]
+        [Authorize(Roles = "Administrator,User")]
+        public async Task<ActionResult<ApiResponse<ReplaceRecurringTransactionResponseDto>>> Replace(int id, [FromBody] ReplaceRecurringTransactionDto dto)
+        {
+            var result = await _service.ReplaceAsync(id, dto, User);
+            return Ok(ApiResponse<ReplaceRecurringTransactionResponseDto>.Ok(result, Messages.RecurringTransactionReplaced));
+        }
+
         [HttpPost("{id:int}/pause")]
         [Authorize(Roles = "Administrator,User")]
         public async Task<ActionResult<ApiResponse<RecurringTransactionResponseDto>>> Pause(int id)

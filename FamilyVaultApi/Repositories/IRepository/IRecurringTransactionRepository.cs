@@ -13,6 +13,9 @@ namespace FamilyVaultApi.Repositories.IRepository
         Task<RecurringTransactionResponseDto> GetByIdAsync(int id);
         // Status e próxima data já calculados pelo service; Paused e Ended conservam o que têm
         Task<RecurringTransactionResponseDto> UpdateAsync(int id, UpdateRecurringTransactionDto dto, RecurringStatus status, DateOnly? nextOccurrenceDate);
+        // Atualização de valor numa transação de banco: divide a recorrente em duas (plan.Divide) ou corrige a própria.
+        // Active é conferido de novo dentro da transação (senão ConflictException)
+        Task<RecurringReplaceResult> ReplaceAsync(int id, RecurringReplacePlan plan);
         // Pausa ou retoma (pausa pedida pelo usuário: sem motivo)
         Task<RecurringTransactionResponseDto> SetStateAsync(int id, RecurringStatus status, DateOnly? nextOccurrenceDate);
         // Mantém as transações geradas (zera o vínculo) e apaga as ocorrências
@@ -39,6 +42,32 @@ namespace FamilyVaultApi.Repositories.IRepository
         Task<bool> PauseAsync(int id, DateOnly expectedNextOccurrenceDate, PausedReason reason);
         // Paused e Active sem data pendente com end_date antes de today passam a Ended
         Task<int> EndFinishedAsync(DateOnly today);
+    }
+
+    // O que o service decidiu para a atualização; no divide, o repository calcula a próxima data da nova
+    public class RecurringReplacePlan
+    {
+        public bool Divide { get; set; }
+        public DateOnly EffectiveDate { get; set; }
+        public decimal Amount { get; set; }
+        // Moeda atual do dono
+        public string Currency { get; set; } = string.Empty;
+        public string Description { get; set; } = string.Empty;
+        public DayRule DayRule { get; set; }
+        public int DayValue { get; set; }
+        // Fim da nova (divide) ou da própria (corrige)
+        public DateOnly? EndDate { get; set; }
+        // Só ao corrigir a própria com a agenda mudada; ao dividir, o repository decide com a linha travada
+        public RecurringStatus Status { get; set; }
+        public DateOnly? NextOccurrenceDate { get; set; }
+    }
+
+    public class RecurringReplaceResult
+    {
+        // A antiga cortada; nula quando corrigiu a própria
+        public RecurringTransactionResponseDto? Ended { get; set; }
+        public RecurringTransactionResponseDto Current { get; set; } = null!;
+        public int CorrectedCount { get; set; }
     }
 
     public class RecurringOwnerInfo

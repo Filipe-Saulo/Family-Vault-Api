@@ -1,3 +1,4 @@
+using FamilyVaultApi.Data.Entities;
 using FamilyVaultApi.Models.Internal;
 
 namespace FamilyVaultApi.Repositories.IRepository
@@ -11,5 +12,7 @@ namespace FamilyVaultApi.Repositories.IRepository
         // Categorias globais e as do usuário, com o propósito
         Task<List<AssistantCategoryOption>> GetCategoriesAsync(string userId);
         Task<string> GetUserCurrencyAsync(string userId);
+        // Recorrentes Active do usuário (sem rastreamento), para casar com as falas
+        Task<List<RecurringTransaction>> GetActiveRecurringsAsync(string userId);
     }
 }

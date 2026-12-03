@@ -643,6 +643,15 @@
   <data name="RecurringTransactionUpdated" xml:space="preserve">
     <value>Recorrência atualizada</value>
   </data>
+  <data name="RecurringTransactionReplaced" xml:space="preserve">
+    <value>Recorrência atualizada</value>
+  </data>
+  <data name="RecurringEffectiveDateAfterEnd" xml:space="preserve">
+    <value>A data da atualização é depois do fim da recorrente.</value>
+  </data>
+  <data name="RecurringNotActive" xml:space="preserve">
+    <value>Só uma recorrente ativa pode ser atualizada.</value>
+  </data>
   <data name="RecurringTransactionPaused" xml:space="preserve">
     <value>Recorrência pausada</value>
   </data>

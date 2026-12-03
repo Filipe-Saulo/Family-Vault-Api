@@ -103,7 +103,7 @@ namespace FamilyVaultApi.Services.Service
                 throw new ServiceUnavailableException(Messages.AssistantUnavailable);
             }
 
-            var response = await ValidateAsync(interpretation, input, cancellationToken);
+            var response = await ValidateAsync(interpretation, input, userId, cancellationToken);
             if (response.Items.Count == 0 && response.Unrecognized == null)
                 response.Unrecognized = Truncate(text);
 
@@ -113,7 +113,7 @@ namespace FamilyVaultApi.Services.Service
             return response;
         }
 
-        private async Task<AssistantInterpretResponseDto> ValidateAsync(AssistantInterpretation interpretation, AssistantInterpretationInput input, CancellationToken cancellationToken)
+        private async Task<AssistantInterpretResponseDto> ValidateAsync(AssistantInterpretation interpretation, AssistantInterpretationInput input, string userId, CancellationToken cancellationToken)
         {
             var response = new AssistantInterpretResponseDto();
             var unrecognized = new List<string>();
@@ -131,6 +131,8 @@ namespace FamilyVaultApi.Services.Service
                     unrecognized.Add(proposal.Description.Trim());
             }
 
+            await MatchExistingRecurringsAsync(response.Items, userId);
+
             // O excedente não some calado: as descrições vão para unrecognized
             foreach (var extra in interpretation.Items.Skip(MaxItems))
                 if (!string.IsNullOrWhiteSpace(extra.Description))
@@ -138,6 +140,40 @@ namespace FamilyVaultApi.Services.Service
 
             response.Unrecognized = unrecognized.Count == 0 ? null : Truncate(string.Join("; ", unrecognized));
             return response;
+        }
+
+        // Uma consulta por fala: a recorrente Active do usuário com o mesmo tipo e categoria (a de início mais recente);
+        // item com categoria nova nunca aponta
+        private async Task MatchExistingRecurringsAsync(List<AssistantItemResponseDto> items, string userId)
+        {
+            var candidates = items.Where(i => i.Kind == AssistantItemKind.Recurring && i.CategoryId.HasValue).ToList();
+            if (candidates.Count == 0)
+                return;
+
+            var recurrings = await _repository.GetActiveRecurringsAsync(userId) ?? [];
+            foreach (var item in candidates)
+            {
+                var match = recurrings
+                    .Where(r => r.TransactionTypeId == item.TransactionTypeCode && r.CategoryId == item.CategoryId)
+                    .OrderByDescending(r => r.StartDate)
+                    .ThenByDescending(r => r.RecurringTransactionId)
+                    .FirstOrDefault();
+                if (match == null)
+                    continue;
+
+                item.ExistingRecurring = new AssistantExistingRecurringDto
+                {
+                    RecurringTransactionId = match.RecurringTransactionId,
+                    Description = match.Description,
+                    Amount = match.Amount,
+                    Currency = match.Currency,
+                    DayRule = match.DayRule,
+                    DayValue = match.DayValue,
+                    StartDate = match.StartDate,
+                    EndDate = match.EndDate,
+                    NextOccurrenceDate = match.NextOccurrenceDate
+                };
+            }
         }
 
         // Nulo = o item não vira lançamento e vai para unrecognized
