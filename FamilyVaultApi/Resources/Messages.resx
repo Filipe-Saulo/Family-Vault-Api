@@ -658,6 +658,9 @@
   <data name="RecurringEndDateBeforeStartDate" xml:space="preserve">
     <value>A data final não pode ser anterior à data inicial.</value>
   </data>
+  <data name="RecurringStartDateTooOld" xml:space="preserve">
+    <value>A data de início pode ser no máximo 12 meses atrás.</value>
+  </data>
   <data name="RecurringDayValueInvalid" xml:space="preserve">
     <value>O dia deve estar entre 1 e 31 (dia fixo) ou entre 1 e 20 (dia útil).</value>
   </data>

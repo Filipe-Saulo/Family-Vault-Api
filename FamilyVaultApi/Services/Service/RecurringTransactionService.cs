@@ -49,6 +49,7 @@ namespace FamilyVaultApi.Services.Service
             }
 
             EnsureScheduleIsValid(dto.DayRule, dto.DayValue, dto.StartDate, dto.EndDate);
+            EnsureStartDateNotTooOld(dto.StartDate);
             await EnsureCategoryAllowsTransactionTypeAsync(dto.CategoryId, dto.TransactionTypeId);
             await EnsureCategoryAvailableToUserAsync(dto.CategoryId, dto.UserId);
 
@@ -57,8 +58,8 @@ namespace FamilyVaultApi.Services.Service
             if (!Currencies.HasValidDecimals(dto.Amount, currency))
                 throw new BadRequestException(Messages.AmountDecimalsForCurrency(currency, Currencies.Decimals(currency)));
 
-            // Início no passado não gera meses passados: a primeira data é a de hoje em diante
-            var next = RecurringDateCalculator.NextOccurrence(dto.DayRule, dto.DayValue, FirstCandidate(dto.StartDate), dto.EndDate);
+            // Início no passado (até 12 meses) gera os meses desde o início: o processador recupera os atrasados
+            var next = RecurringDateCalculator.NextOccurrence(dto.DayRule, dto.DayValue, dto.StartDate, dto.EndDate);
 
             return await _repository.AddAsync(dto, currency, next.HasValue ? RecurringStatus.Active : RecurringStatus.Ended, next);
         }
@@ -110,6 +111,11 @@ namespace FamilyVaultApi.Services.Service
             if (current == null)
                 throw new NotFoundException(Messages.EntityRecurringTransaction, id);
 
+            // O limite de 12 meses só vale quando o início muda
+            var startChanged = current.StartDate != dto.StartDate;
+            if (startChanged)
+                EnsureStartDateNotTooOld(dto.StartDate);
+
             var status = current.Status;
             var next = current.NextOccurrenceDate;
 
@@ -119,7 +125,7 @@ namespace FamilyVaultApi.Services.Service
                 || current.StartDate != dto.StartDate || current.EndDate != dto.EndDate;
             if (current.Status != RecurringStatus.Paused && scheduleChanged)
             {
-                next = await NextFreeOccurrenceAsync(id, dto.DayRule, dto.DayValue, dto.StartDate, dto.EndDate);
+                next = await NextFreeOccurrenceAsync(id, dto.DayRule, dto.DayValue, dto.StartDate, dto.EndDate, startChanged);
                 status = next.HasValue ? RecurringStatus.Active : RecurringStatus.Ended;
             }
 
@@ -174,10 +180,17 @@ namespace FamilyVaultApi.Services.Service
             return startDate > today ? startDate : today;
         }
 
-        private async Task<DateOnly?> NextFreeOccurrenceAsync(int id, DayRule rule, int dayValue, DateOnly startDate, DateOnly? endDate)
+        // fromStart: parte do início (gera os meses desde ele); senão, de hoje em diante
+        private async Task<DateOnly?> NextFreeOccurrenceAsync(int id, DayRule rule, int dayValue, DateOnly startDate, DateOnly? endDate, bool fromStart = false)
         {
             var taken = await _repository.GetOccurrencePeriodsAsync(id);
-            return RecurringDateCalculator.NextOccurrence(rule, dayValue, FirstCandidate(startDate), endDate, taken.Contains);
+            return RecurringDateCalculator.NextOccurrence(rule, dayValue, fromStart ? startDate : FirstCandidate(startDate), endDate, taken.Contains);
+        }
+
+        private void EnsureStartDateNotTooOld(DateOnly startDate)
+        {
+            if (startDate < RecurringDateCalculator.Today(_timeProvider).AddMonths(-12))
+                throw new BadRequestException(Messages.RecurringStartDateTooOld);
         }
 
         private static void EnsureScheduleIsValid(DayRule rule, int dayValue, DateOnly startDate, DateOnly? endDate)

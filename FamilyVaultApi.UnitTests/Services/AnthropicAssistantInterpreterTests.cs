@@ -38,8 +38,8 @@ namespace FamilyVaultApi.UnitTests.Services
 
         private const string TwoItems = """
             {"items":[
-              {"kind":"Transaction","transactionTypeCode":1,"amount":20.5,"currency":"USD","description":"Mercado","categoryId":2,"newCategoryName":null,"date":"2026-12-01","dayRule":null,"dayValue":null,"startDate":null},
-              {"kind":"Recurring","transactionTypeCode":1,"amount":1200,"currency":null,"description":"Aluguel","categoryId":null,"newCategoryName":"Moradia","date":null,"dayRule":"FixedDay","dayValue":5,"startDate":"2026-12-05"}
+              {"kind":"Transaction","transactionTypeCode":1,"amount":20.5,"currency":"USD","description":"Mercado","categoryId":2,"newCategoryName":null,"date":"2026-12-01","dayRule":null,"dayValue":null,"startDate":null,"endDate":null},
+              {"kind":"Recurring","transactionTypeCode":1,"amount":1200,"currency":null,"description":"Aluguel","categoryId":null,"newCategoryName":"Moradia","date":null,"dayRule":"FixedDay","dayValue":5,"startDate":"2026-12-05","endDate":"2027-03-31"}
             ],"unrecognized":"e o resto"}
             """;
 
@@ -67,6 +67,8 @@ namespace FamilyVaultApi.UnitTests.Services
             second.DayRule.Should().Be("FixedDay");
             second.DayValue.Should().Be(5);
             second.StartDate.Should().Be("2026-12-05");
+            second.EndDate.Should().Be("2027-03-31");
+            first.EndDate.Should().BeNull();
         }
 
         [Fact]

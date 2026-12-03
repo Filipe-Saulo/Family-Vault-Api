@@ -33,6 +33,7 @@ namespace FamilyVaultApi.Models.Internal
         public string? DayRule { get; init; }
         public int? DayValue { get; init; }
         public string? StartDate { get; init; }
+        public string? EndDate { get; init; }
     }
 
     public class AssistantInterpretation

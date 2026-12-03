@@ -163,7 +163,11 @@ namespace FamilyVaultApi.Services.Service
 
                 item.DayRule = rule;
                 item.DayValue = dayValue;
-                item.StartDate = ParseDate(proposal.StartDate) ?? input.Today;
+                // Sem início na fala fica null; início além de 12 meses atrás é descartado
+                var start = ParseDate(proposal.StartDate);
+                item.StartDate = start.HasValue && start.Value >= input.Today.AddMonths(-12) ? start : null;
+                var end = ParseDate(proposal.EndDate);
+                item.EndDate = end.HasValue && (!item.StartDate.HasValue || end.Value >= item.StartDate.Value) ? end : null;
             }
             else
             {

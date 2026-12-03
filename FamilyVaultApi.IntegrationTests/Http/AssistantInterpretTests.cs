@@ -28,7 +28,7 @@ namespace FamilyVaultApi.IntegrationTests.Http
 
     public sealed record AssistantItemData(
         string Kind, int TransactionTypeCode, decimal Amount, decimal? OriginalAmount, string? OriginalCurrency, string Description,
-        int? CategoryId, string? NewCategoryName, string? Date, string? DayRule, int? DayValue, string? StartDate);
+        int? CategoryId, string? NewCategoryName, string? Date, string? DayRule, int? DayValue, string? StartDate, string? EndDate);
 
     public sealed record AssistantResultData(List<AssistantItemData> Items, string? Unrecognized);
 
@@ -130,6 +130,35 @@ namespace FamilyVaultApi.IntegrationTests.Http
             var result = await ReadAsync(await InterpretAsync(user));
 
             result.Items.Single().Should().Match<AssistantItemData>(i => i.CategoryId == null && i.NewCategoryName == "Animais");
+        }
+
+        [Fact]
+        public async Task Interpret_RecurringWithoutStartOrEnd_ShouldReturnNullDates()
+        {
+            var (_, user) = await _api.NewUserClientAsync();
+            Fake.Returns(new AssistantProposal { Kind = "Recurring", TransactionTypeCode = 1, Amount = 50m, Description = "Internet", DayRule = "FixedDay", DayValue = 10 });
+
+            var result = await ReadAsync(await InterpretAsync(user));
+
+            result.Items.Single().Should().Match<AssistantItemData>(i => i.StartDate == null && i.EndDate == null);
+        }
+
+        [Fact]
+        public async Task Interpret_RecurringWithStartAndEnd_ShouldKeepThemAndDropTheInvalidOnes()
+        {
+            var (_, user) = await _api.NewUserClientAsync();
+            Fake.Returns(
+                new AssistantProposal { Kind = "Recurring", TransactionTypeCode = 1, Amount = 50m, Description = "A", DayRule = "FixedDay", DayValue = 10, StartDate = "2026-10-01", EndDate = "2027-03-31" },
+                new AssistantProposal { Kind = "Recurring", TransactionTypeCode = 1, Amount = 50m, Description = "B", DayRule = "FixedDay", DayValue = 10, StartDate = "2020-01-01", EndDate = "2026-01-31" },
+                new AssistantProposal { Kind = "Recurring", TransactionTypeCode = 1, Amount = 50m, Description = "C", DayRule = "FixedDay", DayValue = 10, StartDate = "2026-10-01", EndDate = "2026-09-30" });
+
+            var result = await ReadAsync(await InterpretAsync(user));
+
+            result.Items[0].Should().Match<AssistantItemData>(i => i.StartDate == "2026-10-01" && i.EndDate == "2027-03-31");
+            // início além de 12 meses atrás vira null; o fim sem início é mantido
+            result.Items[1].Should().Match<AssistantItemData>(i => i.StartDate == null && i.EndDate == "2026-01-31");
+            // fim anterior ao início vira null
+            result.Items[2].Should().Match<AssistantItemData>(i => i.StartDate == "2026-10-01" && i.EndDate == null);
         }
 
         [Fact]

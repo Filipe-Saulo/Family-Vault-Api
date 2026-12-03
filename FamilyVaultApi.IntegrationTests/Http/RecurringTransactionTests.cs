@@ -174,6 +174,17 @@ namespace FamilyVaultApi.IntegrationTests.Http
         }
 
         [Fact]
+        public async Task Post_WithStartMoreThan12MonthsAgo_ShouldReturnBadRequest()
+        {
+            var (_, user) = await _api.UserClientAsync(0);
+            var tooOld = DateTime.UtcNow.Date.AddMonths(-13).ToString("yyyy-MM-dd");
+
+            var response = await user.PostAsJsonAsync("/api/recurring-transaction", Body(Unique("Antigo"), tooOld));
+
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        }
+
+        [Fact]
         public async Task Post_WithEndDateBeforeStartDate_ShouldReturnBadRequest()
         {
             var (_, user) = await _api.UserClientAsync(0);

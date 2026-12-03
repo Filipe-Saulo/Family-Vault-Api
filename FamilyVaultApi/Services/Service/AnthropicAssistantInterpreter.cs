@@ -38,9 +38,13 @@ namespace FamilyVaultApi.Services.Service
               categoryId preenchido, null.
             - date (só Transaction): YYYY-MM-DD, resolvendo "ontem", "anteontem", "dia 3", "sexta" a partir da data de
               hoje informada. Sem data na fala, a de hoje. Para Recurring, null.
-            - dayRule, dayValue, startDate (só Recurring): dayRule "FixedDay" com dayValue de 1 a 31 ("todo dia 5"), ou
-              "BusinessDay" com dayValue de 1 a 20 ("quinto dia útil"). startDate em YYYY-MM-DD, sem menção a data de
-              hoje. Para Transaction, os três são null.
+            - dayRule, dayValue (só Recurring): dayRule "FixedDay" com dayValue de 1 a 31 ("todo dia 5"), ou
+              "BusinessDay" com dayValue de 1 a 20 ("quinto dia útil"). Para Transaction, são null.
+            - startDate (só Recurring): YYYY-MM-DD, só quando a fala diz desde quando. "desde outubro" é o dia 1 de
+              outubro do ano que faz sentido a partir da data de hoje informada (nunca no futuro distante); "este mês" ou
+              "esse mês" é o dia 1 do mês atual; "mês que vem" é o dia 1 do próximo mês. Sem menção, null.
+            - endDate (só Recurring): YYYY-MM-DD, só quando a fala diz até quando. "até março" é o último dia de março
+              do ano que faz sentido. Sem menção, null. Para Transaction, startDate e endDate são null.
             """;
 
         private static readonly Dictionary<string, JsonElement> Schema = BuildSchema();
@@ -179,12 +183,13 @@ namespace FamilyVaultApi.Services.Service
                                 date = Nullable("string"),
                                 dayRule = Nullable("string"),
                                 dayValue = Nullable("integer"),
-                                startDate = Nullable("string")
+                                startDate = Nullable("string"),
+                                endDate = Nullable("string")
                             },
                             required = new[]
                             {
                                 "kind", "transactionTypeCode", "amount", "currency", "description", "categoryId", "newCategoryName",
-                                "date", "dayRule", "dayValue", "startDate"
+                                "date", "dayRule", "dayValue", "startDate", "endDate"
                             },
                             additionalProperties = false
                         }
