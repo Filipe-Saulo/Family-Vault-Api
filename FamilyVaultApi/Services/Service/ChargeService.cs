@@ -151,6 +151,58 @@ namespace FamilyVaultApi.Services.Service
             return await _repository.GetFailuresAsync(userId, query, _options.PasswordRequired.MaxAttempts);
         }
 
+        // Estado do documento enviado: em andamento, virou conta, não era conta, repetido, falhou ou espera a senha
+        public async Task<ChargeDocumentStatusResponseDto> GetDocumentStatusAsync(int documentId, ClaimsPrincipal userClaims)
+        {
+            var callerId = GetCallerId(userClaims);
+
+            var document = await _repository.GetDocumentAsync(documentId)
+                ?? throw new NotFoundException(Messages.EntityDocument, documentId);
+
+            if (document.UserId != callerId)
+                throw new SecurityException(Messages.NoPermissionDocument);
+
+            var dto = new ChargeDocumentStatusResponseDto
+            {
+                DocumentId = document.InboundDocumentId,
+                Source = document.Source.ToString(),
+                Sender = document.Sender,
+                ReceivedAt = document.ReceivedAt
+            };
+
+            switch (document.Status)
+            {
+                case InboundDocumentStatus.Failed:
+                    dto.State = "Failed";
+                    dto.FailureReason = FailureReasons.Localize(document.FailureReason);
+                    break;
+                case InboundDocumentStatus.PasswordRequired:
+                    dto.State = "PasswordRequired";
+                    dto.FailureReason = FailureReasons.Localize(document.FailureReason);
+                    dto.PasswordAttemptsRemaining = Math.Max(0, _options.PasswordRequired.MaxAttempts - document.PasswordAttempts);
+                    break;
+                case InboundDocumentStatus.Done:
+                    var charge = await _repository.GetChargeOfDocumentAsync(documentId);
+                    if (charge != null)
+                    {
+                        dto.State = "Charge";
+                        dto.ChargeId = charge.Value.ChargeId;
+                        dto.ChargeStatus = charge.Value.Status.ToString();
+                    }
+                    else
+                    {
+                        // Sem motivo gravado (documento antigo) conta como não sendo uma conta
+                        dto.State = document.CompletionReason == InboundDocumentCompletionReason.DuplicateBarcode ? "Duplicate" : "NotACharge";
+                    }
+                    break;
+                default:
+                    dto.State = "Processing";
+                    break;
+            }
+
+            return dto;
+        }
+
         public async Task<TransactionResponseDto> ConfirmAsync(int id, ConfirmChargeDto dto, ClaimsPrincipal userClaims)
         {
             if (dto == null)
@@ -494,7 +546,7 @@ namespace FamilyVaultApi.Services.Service
             }
             catch (GmailMessageNotFoundException)
             {
-                await _repository.CompleteDocumentAsync(document.InboundDocumentId, InboundDocumentStatus.Failed, EmailGoneReason, null);
+                await _repository.CompleteDocumentAsync(document.InboundDocumentId, InboundDocumentStatus.Failed, EmailGoneReason, null, null);
                 throw new ConflictException(Messages.EmailNoLongerAvailable);
             }
         }

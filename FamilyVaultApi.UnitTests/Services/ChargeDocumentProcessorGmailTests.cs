@@ -78,7 +78,7 @@ namespace FamilyVaultApi.UnitTests.Services
 
             processed.Should().BeTrue();
             _extractor.Verify(e => e.ExtractAsync(It.Is<ChargeExtractionInput>(i => i.Content == pdf && i.ContentType == "application/pdf"), It.IsAny<CancellationToken>()), Times.Once);
-            _repository.Verify(r => r.CompleteDocumentAsync(1, InboundDocumentStatus.Done, null, null), Times.Once);
+            _repository.Verify(r => r.CompleteDocumentAsync(1, InboundDocumentStatus.Done, null, null, InboundDocumentCompletionReason.NotACharge), Times.Once);
         }
 
         [Fact]
@@ -113,7 +113,7 @@ namespace FamilyVaultApi.UnitTests.Services
 
             await _processor.ProcessNextAsync(CancellationToken.None);
 
-            _repository.Verify(r => r.CompleteDocumentAsync(1, InboundDocumentStatus.Failed, "O e-mail não está mais disponível no Gmail.", null), Times.Once);
+            _repository.Verify(r => r.CompleteDocumentAsync(1, InboundDocumentStatus.Failed, "O e-mail não está mais disponível no Gmail.", null, null), Times.Once);
         }
 
         [Fact]
@@ -124,7 +124,7 @@ namespace FamilyVaultApi.UnitTests.Services
 
             await _processor.ProcessNextAsync(CancellationToken.None);
 
-            _repository.Verify(r => r.CompleteDocumentAsync(1, InboundDocumentStatus.Failed, "O documento está ilegível.", null), Times.Once);
+            _repository.Verify(r => r.CompleteDocumentAsync(1, InboundDocumentStatus.Failed, "O documento está ilegível.", null, null), Times.Once);
         }
 
         [Fact]
@@ -146,7 +146,7 @@ namespace FamilyVaultApi.UnitTests.Services
 
             await _processor.ProcessNextAsync(CancellationToken.None);
 
-            _repository.Verify(r => r.CompleteDocumentAsync(1, InboundDocumentStatus.Failed, "Não foi possível processar o documento.", null), Times.Once);
+            _repository.Verify(r => r.CompleteDocumentAsync(1, InboundDocumentStatus.Failed, "Não foi possível processar o documento.", null, null), Times.Once);
         }
 
         // ---------- PDF com senha ----------
@@ -211,7 +211,7 @@ namespace FamilyVaultApi.UnitTests.Services
 
             _extractor.Verify(e => e.ExtractAsync(It.Is<ChargeExtractionInput>(i => i.Content == unlocked), It.IsAny<CancellationToken>()), Times.Once);
             _client.Verify(c => c.GetAttachmentAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
-            _repository.Verify(r => r.CompleteDocumentAsync(1, InboundDocumentStatus.Done, null, null), Times.Once);
+            _repository.Verify(r => r.CompleteDocumentAsync(1, InboundDocumentStatus.Done, null, null, InboundDocumentCompletionReason.NotACharge), Times.Once);
         }
 
         // ---------- Corpo do e-mail (PDF protegido sem senha que abra) ----------
@@ -253,7 +253,7 @@ namespace FamilyVaultApi.UnitTests.Services
             received!.ContentType.Should().Be("text/plain");
             Encoding.UTF8.GetString(received.Content).Should().Be("Sua fatura Nio: R$ 99,90, vence em 20/11.");
             _repository.Verify(r => r.CompleteDocumentAsync(1, InboundDocumentStatus.Done, null, It.Is<Charge>(c =>
-                c.ExtractionSource == ChargeExtractionSource.EmailBody && c.Amount == 99.90m && c.Status == ChargeStatus.PendingReview)), Times.Once);
+                c.ExtractionSource == ChargeExtractionSource.EmailBody && c.Amount == 99.90m && c.Status == ChargeStatus.PendingReview), null), Times.Once);
             _repository.Verify(r => r.MarkPasswordRequiredAsync(It.IsAny<int>(), It.IsAny<string>(), It.IsAny<DateTime>(), It.IsAny<bool>()), Times.Never);
         }
 
@@ -269,7 +269,7 @@ namespace FamilyVaultApi.UnitTests.Services
             await _processor.ProcessNextAsync(CancellationToken.None);
 
             _client.Verify(c => c.GetMessageBodyAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
-            _repository.Verify(r => r.CompleteDocumentAsync(1, InboundDocumentStatus.Done, null, It.Is<Charge>(c => c.ExtractionSource == ChargeExtractionSource.Document)), Times.Once);
+            _repository.Verify(r => r.CompleteDocumentAsync(1, InboundDocumentStatus.Done, null, It.Is<Charge>(c => c.ExtractionSource == ChargeExtractionSource.Document), null), Times.Once);
         }
 
         [Fact]
@@ -283,7 +283,7 @@ namespace FamilyVaultApi.UnitTests.Services
             await _processor.ProcessNextAsync(CancellationToken.None);
 
             VerifyWaitingForPassword();
-            _repository.Verify(r => r.CompleteDocumentAsync(It.IsAny<int>(), It.IsAny<InboundDocumentStatus>(), It.IsAny<string?>(), It.IsAny<Charge?>()), Times.Never);
+            _repository.Verify(r => r.CompleteDocumentAsync(It.IsAny<int>(), It.IsAny<InboundDocumentStatus>(), It.IsAny<string?>(), It.IsAny<Charge?>(), It.IsAny<InboundDocumentCompletionReason?>()), Times.Never);
         }
 
         [Fact]
@@ -351,7 +351,7 @@ namespace FamilyVaultApi.UnitTests.Services
             await _processor.ProcessNextAsync(CancellationToken.None);
 
             VerifyWaitingForPassword();
-            _repository.Verify(r => r.CompleteDocumentAsync(1, InboundDocumentStatus.Failed, It.IsAny<string?>(), null), Times.Never);
+            _repository.Verify(r => r.CompleteDocumentAsync(1, InboundDocumentStatus.Failed, It.IsAny<string?>(), null, null), Times.Never);
         }
 
         [Fact]
@@ -440,7 +440,7 @@ namespace FamilyVaultApi.UnitTests.Services
 
             await _processor.ProcessNextAsync(CancellationToken.None);
 
-            _repository.Verify(r => r.CompleteDocumentAsync(1, InboundDocumentStatus.Done, null, null), Times.Once);
+            _repository.Verify(r => r.CompleteDocumentAsync(1, InboundDocumentStatus.Done, null, null, InboundDocumentCompletionReason.DuplicateBarcode), Times.Once);
         }
     }
 }

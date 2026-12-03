@@ -39,6 +39,11 @@ namespace FamilyVaultApi.Data.Configurations
                 .IsRequired()
                 .HasMaxLength(20);
 
+            builder.Property(d => d.CompletionReason)
+                .HasColumnName("completion_reason")
+                .HasConversion<string>()
+                .HasMaxLength(20);
+
             builder.Property(d => d.Attempts).HasColumnName("attempts").IsRequired().HasDefaultValue(0);
 
             builder.Property(d => d.FailureReason).HasColumnName("failure_reason").HasMaxLength(300);

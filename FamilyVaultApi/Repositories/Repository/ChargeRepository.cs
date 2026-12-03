@@ -75,6 +75,7 @@ namespace FamilyVaultApi.Repositories.Repository
                     .SetProperty(d => d.Status, InboundDocumentStatus.Pending)
                     .SetProperty(d => d.Attempts, 0)
                     .SetProperty(d => d.FailureReason, (string?)null)
+                    .SetProperty(d => d.CompletionReason, (InboundDocumentCompletionReason?)null)
                     .SetProperty(d => d.ProcessingStartedAt, (DateTime?)null)
                     .SetProperty(d => d.TemporaryContent, content)
                     .SetProperty(d => d.ContentType, contentType)
@@ -358,6 +359,17 @@ namespace FamilyVaultApi.Repositories.Repository
                 .FirstOrDefaultAsync(d => d.InboundDocumentId == documentId);
         }
 
+        public async Task<(int ChargeId, ChargeStatus Status)?> GetChargeOfDocumentAsync(int documentId)
+        {
+            var charge = await _context.Charges
+                .AsNoTracking()
+                .Where(c => c.InboundDocumentId == documentId)
+                .Select(c => new { c.ChargeId, c.Status })
+                .FirstOrDefaultAsync();
+
+            return charge == null ? null : (charge.ChargeId, charge.Status);
+        }
+
         public async Task ReturnDocumentToPendingAsync(int documentId)
         {
             await _context.InboundDocuments
@@ -377,12 +389,13 @@ namespace FamilyVaultApi.Repositories.Repository
         }
 
         // Termina o documento, apaga o conteúdo e grava a charge (se houver) no mesmo SaveChanges
-        public async Task CompleteDocumentAsync(int documentId, InboundDocumentStatus status, string? failureReason, Charge? charge)
+        public async Task CompleteDocumentAsync(int documentId, InboundDocumentStatus status, string? failureReason, Charge? charge, InboundDocumentCompletionReason? completionReason)
         {
             var document = await _context.InboundDocuments.FirstAsync(d => d.InboundDocumentId == documentId);
 
             document.Status = status;
             document.FailureReason = failureReason;
+            document.CompletionReason = completionReason;
             document.TemporaryContent = null;
 
             if (charge != null)

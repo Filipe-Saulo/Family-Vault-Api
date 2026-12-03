@@ -242,7 +242,7 @@ namespace FamilyVaultApi.UnitTests.Services
             var act = () => SubmitAsync(Password);
 
             await act.Should().ThrowAsync<ConflictException>().WithMessage("O e-mail não está mais disponível no Gmail.");
-            _repository.Verify(r => r.CompleteDocumentAsync(1, InboundDocumentStatus.Failed, "O e-mail não está mais disponível no Gmail.", null), Times.Once);
+            _repository.Verify(r => r.CompleteDocumentAsync(1, InboundDocumentStatus.Failed, "O e-mail não está mais disponível no Gmail.", null, null), Times.Once);
         }
 
         // ---------- Informar o valor ----------
