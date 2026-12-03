@@ -408,6 +408,12 @@ namespace FamilyVaultApi.Resources
 
         public static string RecurringTransactionUpdated => Get(nameof(RecurringTransactionUpdated));
 
+        public static string RecurringTransactionReplaced => Get(nameof(RecurringTransactionReplaced));
+
+        public static string RecurringEffectiveDateAfterEnd => Get(nameof(RecurringEffectiveDateAfterEnd));
+
+        public static string RecurringNotActive => Get(nameof(RecurringNotActive));
+
         public static string RecurringTransactionPaused => Get(nameof(RecurringTransactionPaused));
 
         public static string RecurringTransactionResumed => Get(nameof(RecurringTransactionResumed));

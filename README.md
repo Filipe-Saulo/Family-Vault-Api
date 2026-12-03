@@ -228,7 +228,8 @@ Each user has a currency (`BRL` by default); every transaction is born in its ow
 
 | Method | Endpoint | Roles |
 |---|---|---|
-| POST | `/api/assistant/interpret` | User — `{text}` (1-500 chars, already transcribed on the phone); 200 `{items, unrecognized}` proposals, nothing is saved (saving uses the transaction / recurring-transaction / category routes); 429 after 30 per São Paulo day; 503 without `Ai:ApiKey` or when the AI is down. Open to the demo (saving is still 403) |
+| POST | `/api/assistant/interpret` | User — `{text}` (1-500 chars, already transcribed on the phone); 200 `{items, unrecognized}` proposals, nothing is saved (saving uses the transaction / recurring-transaction / category routes); 429 after 30 per São Paulo day; 503 without `Ai:ApiKey` or when the AI is down. Open to the demo (saving is still 403). A `Recurring` item with a known category carries `existingRecurring`: the user's active recurring of the same type and category (latest start), or null |
+| POST | `/api/recurring-transaction/{id}/replace` | Administrator, User — `{effectiveDate, amount, description?, dayRule?, dayValue?, endDate?}`: after the old one's start, it ends the day before and a new one starts with the new amount, and the months already generated from that date move to it with the new amount; on or before the start, the old one is corrected in place. 200 `{ended, current, correctedCount}`; 400 (too old, after the end, schedule, decimals); 409 when not active |
 
 
 ### Dashboard

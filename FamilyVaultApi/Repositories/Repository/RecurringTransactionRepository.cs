@@ -124,6 +124,157 @@ namespace FamilyVaultApi.Repositories.Repository
             return await GetByIdAsync(id);
         }
 
+        public async Task<RecurringReplaceResult> ReplaceAsync(int id, RecurringReplacePlan plan)
+        {
+            var amount = plan.Amount;
+            var currency = plan.Currency;
+
+            // EnableRetryOnFailure exige que a transação manual rode dentro da execution strategy
+            var strategy = _context.Database.CreateExecutionStrategy();
+            return await strategy.ExecuteAsync(async () =>
+            {
+                _context.ChangeTracker.Clear();
+
+                await using var transaction = await _context.Database.BeginTransactionAsync();
+
+                // Trava a linha da antiga antes de ler: o worker que gera um mês dela espera o commit e depois vê a
+                // próxima data mudada (Stale); o que ele já gerou antes aparece nas leituras abaixo
+                var now = DateTime.UtcNow;
+                var locked = await _context.RecurringTransactions
+                    .Where(r => r.RecurringTransactionId == id)
+                    .ExecuteUpdateAsync(s => s.SetProperty(r => r.UpdatedAt, now));
+                if (locked == 0)
+                    throw new NotFoundException(Messages.EntityRecurringTransaction, id);
+
+                var old = await _context.RecurringTransactions.AsNoTracking().FirstAsync(x => x.RecurringTransactionId == id);
+                if (old.Status != RecurringStatus.Active)
+                    throw new ConflictException(Messages.RecurringNotActive);
+
+                var currentId = id;
+                int? endedId = null;
+                var corrected = 0;
+
+                if (plan.Divide)
+                {
+                    // Ocorrências cuja data, pela regra da antiga, é da data da atualização em diante (a transação pode ter sido apagada)
+                    var occurrences = await _context.RecurringOccurrences
+                        .AsNoTracking()
+                        .Where(o => o.RecurringTransactionId == id)
+                        .Select(o => new { o.RecurringOccurrenceId, o.Period, o.TransactionId })
+                        .ToListAsync();
+                    var moved = occurrences
+                        .Where(o => RecurringDateCalculator.DateInMonth(old.DayRule, old.DayValue,
+                            int.Parse(o.Period[..4]), int.Parse(o.Period[5..])) >= plan.EffectiveDate)
+                        .ToList();
+                    var movedPeriods = moved.Select(o => o.Period).ToHashSet();
+                    // O mês da data da atualização é da antiga quando a data dela nesse mês vem antes: a nova não o repete
+                    var effectivePeriod = $"{plan.EffectiveDate.Year:D4}-{plan.EffectiveDate.Month:D2}";
+                    if (RecurringDateCalculator.DateInMonth(old.DayRule, old.DayValue, plan.EffectiveDate.Year, plan.EffectiveDate.Month) < plan.EffectiveDate)
+                        movedPeriods.Add(effectivePeriod);
+
+                    var next = RecurringDateCalculator.NextOccurrence(plan.DayRule, plan.DayValue, plan.EffectiveDate, plan.EndDate, movedPeriods.Contains);
+                    var created = new RecurringTransaction
+                    {
+                        UserId = old.UserId,
+                        CategoryId = old.CategoryId,
+                        TransactionTypeId = old.TransactionTypeId,
+                        Description = plan.Description,
+                        Amount = amount,
+                        Currency = currency,
+                        DayRule = plan.DayRule,
+                        DayValue = plan.DayValue,
+                        StartDate = plan.EffectiveDate,
+                        EndDate = plan.EndDate,
+                        Status = next.HasValue ? RecurringStatus.Active : RecurringStatus.Ended,
+                        NextOccurrenceDate = next,
+                        CreatedAt = now
+                    };
+                    _context.RecurringTransactions.Add(created);
+                    await _context.SaveChangesAsync();
+                    _context.ChangeTracker.Clear();
+
+                    var newId = created.RecurringTransactionId;
+                    var occurrenceIds = moved.Select(o => o.RecurringOccurrenceId).ToList();
+                    var transactionIds = moved.Where(o => o.TransactionId.HasValue).Select(o => o.TransactionId!.Value).ToList();
+
+                    await _context.RecurringOccurrences
+                        .Where(o => occurrenceIds.Contains(o.RecurringOccurrenceId))
+                        .ExecuteUpdateAsync(s => s.SetProperty(o => o.RecurringTransactionId, newId));
+
+                    // Só conta as que mudaram de valor; data e descrição ficam
+                    corrected = await _context.Transactions
+                        .Where(t => transactionIds.Contains(t.TransactionId) && (t.Amount != amount || t.Currency != currency))
+                        .ExecuteUpdateAsync(s => s
+                            .SetProperty(t => t.Amount, amount)
+                            .SetProperty(t => t.Currency, currency)
+                            .SetProperty(t => t.OriginalAmount, (decimal?)null)
+                            .SetProperty(t => t.OriginalCurrency, (string?)null)
+                            .SetProperty(t => t.UpdatedAt, now));
+                    await _context.Transactions
+                        .Where(t => transactionIds.Contains(t.TransactionId))
+                        .ExecuteUpdateAsync(s => s.SetProperty(t => t.RecurringTransactionId, (int?)newId));
+
+                    // A antiga termina na véspera: sem data livre até lá, Ended; senão segue Active com a próxima relida acima
+                    var cutDate = plan.EffectiveDate.AddDays(-1);
+                    var keepNext = old.NextOccurrenceDate.HasValue && old.NextOccurrenceDate.Value <= cutDate;
+                    var oldStatus = keepNext ? RecurringStatus.Active : RecurringStatus.Ended;
+                    var oldNext = keepNext ? old.NextOccurrenceDate : null;
+                    await _context.RecurringTransactions
+                        .Where(r => r.RecurringTransactionId == id)
+                        .ExecuteUpdateAsync(s => s
+                            .SetProperty(r => r.EndDate, (DateOnly?)cutDate)
+                            .SetProperty(r => r.Status, oldStatus)
+                            .SetProperty(r => r.NextOccurrenceDate, oldNext)
+                            .SetProperty(r => r.UpdatedAt, now));
+
+                    endedId = id;
+                    currentId = newId;
+                }
+                else
+                {
+                    var description = plan.Description;
+                    var rule = plan.DayRule;
+                    var dayValue = plan.DayValue;
+                    var endDate = plan.EndDate;
+                    // Agenda igual: fica a próxima relida dentro da transação (o worker pode ter avançado)
+                    var scheduleChanged = old.DayRule != rule || old.DayValue != dayValue || old.EndDate != endDate;
+                    var status = scheduleChanged ? plan.Status : old.Status;
+                    var next = scheduleChanged ? plan.NextOccurrenceDate : old.NextOccurrenceDate;
+                    await _context.RecurringTransactions
+                        .Where(r => r.RecurringTransactionId == id)
+                        .ExecuteUpdateAsync(s => s
+                            .SetProperty(r => r.Amount, amount)
+                            .SetProperty(r => r.Currency, currency)
+                            .SetProperty(r => r.Description, description)
+                            .SetProperty(r => r.DayRule, rule)
+                            .SetProperty(r => r.DayValue, dayValue)
+                            .SetProperty(r => r.EndDate, endDate)
+                            .SetProperty(r => r.Status, status)
+                            .SetProperty(r => r.NextOccurrenceDate, next)
+                            .SetProperty(r => r.UpdatedAt, now));
+
+                    corrected = await _context.Transactions
+                        .Where(t => t.RecurringTransactionId == id && (t.Amount != amount || t.Currency != currency))
+                        .ExecuteUpdateAsync(s => s
+                            .SetProperty(t => t.Amount, amount)
+                            .SetProperty(t => t.Currency, currency)
+                            .SetProperty(t => t.OriginalAmount, (decimal?)null)
+                            .SetProperty(t => t.OriginalCurrency, (string?)null)
+                            .SetProperty(t => t.UpdatedAt, now));
+                }
+
+                await transaction.CommitAsync();
+                _context.ChangeTracker.Clear();
+
+                return new RecurringReplaceResult
+                {
+                    Ended = endedId.HasValue ? await GetByIdAsync(endedId.Value) : null,
+                    Current = await GetByIdAsync(currentId),
+                    CorrectedCount = corrected
+                };
+            });
+        }
+
         public async Task<RecurringTransactionResponseDto> SetStateAsync(int id, RecurringStatus status, DateOnly? nextOccurrenceDate)
         {
             var entity = await _context.RecurringTransactions.FindAsync(id);

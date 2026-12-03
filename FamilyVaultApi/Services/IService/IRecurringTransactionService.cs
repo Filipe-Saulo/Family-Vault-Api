@@ -11,6 +11,7 @@ namespace FamilyVaultApi.Services.IService
         Task<PagedResult<RecurringTransactionResponseDto>> GetAllAsync(RecurringTransactionQueryRequestDto query, ClaimsPrincipal userClaims);
         Task<RecurringTransactionResponseDto> GetByIdAsync(int id, ClaimsPrincipal userClaims);
         Task<RecurringTransactionResponseDto> UpdateAsync(int id, UpdateRecurringTransactionDto dto, ClaimsPrincipal userClaims);
+        Task<ReplaceRecurringTransactionResponseDto> ReplaceAsync(int id, ReplaceRecurringTransactionDto dto, ClaimsPrincipal userClaims);
         Task<RecurringTransactionResponseDto> PauseAsync(int id, ClaimsPrincipal userClaims);
         Task<RecurringTransactionResponseDto> ResumeAsync(int id, ClaimsPrincipal userClaims);
         Task DeleteAsync(int id, ClaimsPrincipal userClaims);

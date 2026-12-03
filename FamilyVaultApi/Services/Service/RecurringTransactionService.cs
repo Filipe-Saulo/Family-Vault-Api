@@ -136,6 +136,71 @@ namespace FamilyVaultApi.Services.Service
             return await GenerateDueNowAsync(updated, next);
         }
 
+        // Atualização de valor a partir de effectiveDate: depois do início divide a recorrente, até o início corrige a própria
+        public async Task<ReplaceRecurringTransactionResponseDto> ReplaceAsync(int id, ReplaceRecurringTransactionDto dto, ClaimsPrincipal userClaims)
+        {
+            if (dto == null)
+                throw new ArgumentNullException(nameof(dto));
+
+            var owner = await EnsureCanAccessAsync(id, userClaims);
+
+            var current = await _repository.GetScheduleAsync(id);
+            if (current == null)
+                throw new NotFoundException(Messages.EntityRecurringTransaction, id);
+
+            if (current.Status != RecurringStatus.Active)
+                throw new ConflictException(Messages.RecurringNotActive);
+            if (current.EndDate.HasValue && dto.EffectiveDate > current.EndDate.Value)
+                throw new BadRequestException(Messages.RecurringEffectiveDateAfterEnd);
+
+            var divide = dto.EffectiveDate > current.StartDate;
+            if (divide)
+                EnsureStartDateNotTooOld(dto.EffectiveDate);
+
+            // O que não vier é copiado da antiga
+            var rule = dto.DayRule ?? current.DayRule;
+            var dayValue = dto.DayValue ?? current.DayValue;
+            var endDate = dto.EndDate ?? current.EndDate;
+            EnsureScheduleIsValid(rule, dayValue, divide ? dto.EffectiveDate : current.StartDate, endDate);
+
+            var currency = await _repository.GetUserCurrencyAsync(owner.UserId);
+            if (!Currencies.HasValidDecimals(dto.Amount, currency))
+                throw new BadRequestException(Messages.AmountDecimalsForCurrency(currency, Currencies.Decimals(currency)));
+
+            var plan = new RecurringReplacePlan
+            {
+                Divide = divide,
+                EffectiveDate = dto.EffectiveDate,
+                Amount = dto.Amount,
+                Currency = currency,
+                Description = string.IsNullOrWhiteSpace(dto.Description) ? current.Description : dto.Description.Trim(),
+                DayRule = rule,
+                DayValue = dayValue,
+                EndDate = endDate
+            };
+
+            // Ao dividir, o estado da antiga é decidido no repository, com a linha travada
+            if (!divide)
+            {
+                // Corrige a própria como o PUT: recalcula a próxima só se a agenda mudou, sem mexer no início
+                plan.Status = current.Status;
+                plan.NextOccurrenceDate = current.NextOccurrenceDate;
+                if (current.DayRule != rule || current.DayValue != dayValue || current.EndDate != endDate)
+                {
+                    plan.NextOccurrenceDate = await NextFreeOccurrenceAsync(id, rule, dayValue, current.StartDate, endDate);
+                    plan.Status = plan.NextOccurrenceDate.HasValue ? RecurringStatus.Active : RecurringStatus.Ended;
+                }
+            }
+
+            var result = await _repository.ReplaceAsync(id, plan);
+
+            // Meses devidos saem na hora, como no POST
+            var currentDto = await GenerateDueNowAsync(result.Current, result.Current.NextOccurrenceDate);
+            var endedDto = result.Ended == null ? null : await GenerateDueNowAsync(result.Ended, result.Ended.NextOccurrenceDate);
+
+            return new ReplaceRecurringTransactionResponseDto { Ended = endedDto, Current = currentDto, CorrectedCount = result.CorrectedCount };
+        }
+
         // Meses já vencidos (início no passado) saem na hora, e a resposta traz a próxima data depois deles
         private async Task<RecurringTransactionResponseDto> GenerateDueNowAsync(RecurringTransactionResponseDto saved, DateOnly? next)
         {

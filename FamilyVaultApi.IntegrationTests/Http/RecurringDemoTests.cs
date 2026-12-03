@@ -20,6 +20,7 @@ namespace FamilyVaultApi.IntegrationTests.Http
         [InlineData("DELETE", "/api/recurring-transaction/1")]
         [InlineData("POST", "/api/recurring-transaction/1/pause")]
         [InlineData("POST", "/api/recurring-transaction/1/resume")]
+        [InlineData("POST", "/api/recurring-transaction/1/replace")]
         public async Task Writes_WhenCallerIsDemo_ShouldAnswer403ReadOnly(string method, string path)
         {
             var demo = await DemoClientAsync();
