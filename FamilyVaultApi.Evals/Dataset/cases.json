@@ -287,11 +287,20 @@
     },
     {
       "id": "nota-fiscal-png",
-      "kind": "not_charge",
+      "kind": "charge",
       "file": "nota-fiscal-png.png",
-      "note": "cupom já pago, imagem",
+      "note": "nota fiscal já paga, imagem: vira conta com o total e a data de emissão",
       "expected": {
-        "isCharge": false
+        "isCharge": true,
+        "issuerKeywords": [
+          "supermercado"
+        ],
+        "amount": 56.29,
+        "dueDate": "2026-11-02",
+        "barcode": null,
+        "categoryIds": [
+          2
+        ]
       }
     },
     {
