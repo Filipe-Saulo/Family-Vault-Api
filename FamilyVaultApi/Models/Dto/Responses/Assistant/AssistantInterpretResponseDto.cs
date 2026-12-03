@@ -31,5 +31,6 @@ namespace FamilyVaultApi.Models.Dto.Responses.Assistant
         public DayRule? DayRule { get; set; }
         public int? DayValue { get; set; }
         public DateOnly? StartDate { get; set; }
+        public DateOnly? EndDate { get; set; }
     }
 }
