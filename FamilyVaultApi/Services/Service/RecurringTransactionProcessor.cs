@@ -58,6 +58,28 @@ namespace FamilyVaultApi.Services.Service
             return generated;
         }
 
+        // Gera na hora os meses já vencidos de uma recorrência recém-criada ou com o início recuado, para o app ver o
+        // resultado sem esperar o tick. Falha não desfaz o cadastro: o worker tenta de novo no próximo tick
+        public async Task<int> ProcessNowAsync(int recurringTransactionId)
+        {
+            var today = RecurringDateCalculator.Today(_timeProvider);
+
+            try
+            {
+                var recurring = await _repository.GetForGenerationAsync(recurringTransactionId);
+                if (recurring == null || recurring.Status != RecurringStatus.Active
+                    || !recurring.NextOccurrenceDate.HasValue || recurring.NextOccurrenceDate.Value > today)
+                    return 0;
+
+                return await ProcessOneAsync(recurring, today);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogError(ex, "Falha ao gerar na hora a recorrência {RecurringTransactionId}; fica para o worker.", recurringTransactionId);
+                return 0;
+            }
+        }
+
         private async Task<int> ProcessOneAsync(RecurringTransaction recurring, DateOnly today)
         {
             var generated = 0;

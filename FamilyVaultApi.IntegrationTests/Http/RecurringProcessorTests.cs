@@ -120,12 +120,13 @@ namespace FamilyVaultApi.IntegrationTests.Http
         }
 
         [Fact]
-        public async Task ProcessDue_WhenStartIsInThePast_ShouldGenerateTheMonthsSinceTheStart()
+        public async Task Create_WhenStartIsInThePast_ShouldGenerateTheMonthsSinceTheStartRightAway()
         {
             var user = await UserAsync();
             var recurring = await CreateAsync(user, Unique("Passado"), "2026-09-01", dayValue: 5);
-            recurring.NextOccurrenceDate.Day().Should().Be("2026-09-05");
 
+            // Gerado na própria criação, sem esperar o worker: a resposta já traz a próxima data depois deles
+            recurring.NextOccurrenceDate.Day().Should().Be("2026-12-05");
             await _host.ProcessAsync();
 
             (await GeneratedAsync(user, recurring.RecurringTransactionId)).Select(t => t.TransactionDate.Day())
@@ -144,8 +145,7 @@ namespace FamilyVaultApi.IntegrationTests.Http
             var put = await user.PutAsJsonAsync($"/api/recurring-transaction/{recurring.RecurringTransactionId}",
                 Body(recurring.Description, "2026-08-01", dayValue: 5));
             put.StatusCode.Should().Be(HttpStatusCode.OK);
-            (await GetAsync(user, recurring.RecurringTransactionId)).NextOccurrenceDate.Day().Should().Be("2026-08-05");
-            await _host.ProcessAsync();
+            (await GetAsync(user, recurring.RecurringTransactionId)).NextOccurrenceDate.Day().Should().Be("2026-12-05");
 
             var all = await GeneratedAsync(user, recurring.RecurringTransactionId);
             all.Select(t => t.TransactionDate.Day()).Should().BeEquivalentTo("2026-08-05", "2026-09-05", "2026-10-05", "2026-11-05");
@@ -179,13 +179,15 @@ namespace FamilyVaultApi.IntegrationTests.Http
         }
 
         [Fact]
-        public async Task Create_WhenTheDayOfTheStartMonthAlreadyPassed_ShouldStartInTheStartMonth()
+        public async Task Create_WhenTheDayOfTheStartMonthAlreadyPassed_ShouldGenerateThatMonthRightAway()
         {
             var user = await UserAsync();
 
             var recurring = await CreateAsync(user, Unique("Ja passou"), "2026-12-01", dayValue: 1);
 
-            recurring.NextOccurrenceDate.Day().Should().Be("2026-12-01");
+            recurring.NextOccurrenceDate.Day().Should().Be("2027-01-01");
+            (await GeneratedAsync(user, recurring.RecurringTransactionId)).Select(t => t.TransactionDate.Day())
+                .Should().BeEquivalentTo("2026-12-01");
         }
 
         [Fact]
