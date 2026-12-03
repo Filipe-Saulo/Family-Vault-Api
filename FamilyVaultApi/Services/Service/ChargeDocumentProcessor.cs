@@ -203,7 +203,7 @@ namespace FamilyVaultApi.Services.Service
 
             if (!result.IsCharge)
             {
-                await _repository.CompleteDocumentAsync(document.InboundDocumentId, InboundDocumentStatus.Done, null, null);
+                await _repository.CompleteDocumentAsync(document.InboundDocumentId, InboundDocumentStatus.Done, null, null, InboundDocumentCompletionReason.NotACharge);
                 return;
             }
 
@@ -293,7 +293,7 @@ namespace FamilyVaultApi.Services.Service
             if (barcode != null && await _repository.UserHasChargeWithBarcodeAsync(document.UserId, barcode))
             {
                 // Mesma linha digitável não gera outra charge
-                await _repository.CompleteDocumentAsync(document.InboundDocumentId, InboundDocumentStatus.Done, null, null);
+                await _repository.CompleteDocumentAsync(document.InboundDocumentId, InboundDocumentStatus.Done, null, null, InboundDocumentCompletionReason.DuplicateBarcode);
                 return;
             }
 
@@ -333,7 +333,7 @@ namespace FamilyVaultApi.Services.Service
                 CreatedAt = now
             };
 
-            await _repository.CompleteDocumentAsync(document.InboundDocumentId, InboundDocumentStatus.Done, null, charge);
+            await _repository.CompleteDocumentAsync(document.InboundDocumentId, InboundDocumentStatus.Done, null, charge, null);
         }
 
         // Senha vazia (PDF só com senha de dono) e, no Gmail, a senha lembrada do remetente; null = precisa pedir
@@ -367,7 +367,7 @@ namespace FamilyVaultApi.Services.Service
         private async Task FailAsync(InboundDocument document, string reason)
         {
             _logger.LogWarning("Documento {DocumentId} terminou com falha.", document.InboundDocumentId);
-            await _repository.CompleteDocumentAsync(document.InboundDocumentId, InboundDocumentStatus.Failed, reason, null);
+            await _repository.CompleteDocumentAsync(document.InboundDocumentId, InboundDocumentStatus.Failed, reason, null, null);
         }
 
         // PDF criptografado traz no trailer (ou no dicionário do xref) a entrada /Encrypt apontando para o

@@ -42,9 +42,11 @@ namespace FamilyVaultApi.Repositories.IRepository
         Task<List<int>> GetPendingCandidateIdsAsync(DateTime dayStart, DateTime retryReadyBefore, int perUserLimit, int take);
         Task<bool> TryReserveDocumentAsync(int documentId, DateTime now);
         Task<InboundDocument?> GetDocumentAsync(int documentId);
+        // Charge gerada pelo documento (null se não há)
+        Task<(int ChargeId, ChargeStatus Status)?> GetChargeOfDocumentAsync(int documentId);
         Task ReturnDocumentToPendingAsync(int documentId);
         Task ReleaseDocumentAsync(int documentId);
-        Task CompleteDocumentAsync(int documentId, InboundDocumentStatus status, string? failureReason, Charge? charge);
+        Task CompleteDocumentAsync(int documentId, InboundDocumentStatus status, string? failureReason, Charge? charge, InboundDocumentCompletionReason? completionReason);
         Task<int> RequeueStuckDocumentsAsync(DateTime startedBefore, int maxAttempts);
         Task<List<ChargeCategoryOption>> GetExpenseCategoriesAsync(string userId);
 

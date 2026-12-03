@@ -13,6 +13,7 @@ namespace FamilyVaultApi.Services.IService
         Task<PagedResult<ChargeResponseDto>> GetAllAsync(ChargeQueryRequestDto query, ClaimsPrincipal userClaims);
         Task<ChargeResponseDto> GetByIdAsync(int id, ClaimsPrincipal userClaims);
         Task<PagedResult<ChargeFailureResponseDto>> GetFailuresAsync(PagedFilterDto query, ClaimsPrincipal userClaims);
+        Task<ChargeDocumentStatusResponseDto> GetDocumentStatusAsync(int documentId, ClaimsPrincipal userClaims);
         Task<TransactionResponseDto> ConfirmAsync(int id, ConfirmChargeDto dto, ClaimsPrincipal userClaims);
         Task<ChargeDuplicateCheckResponseDto> CheckDuplicateAsync(int id, ClaimsPrincipal userClaims);
         Task<TransactionResponseDto> UseExistingAsync(int id, UseExistingChargeDto dto, ClaimsPrincipal userClaims);

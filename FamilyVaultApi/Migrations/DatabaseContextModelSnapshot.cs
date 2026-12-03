@@ -586,6 +586,11 @@ namespace FamilyVaultApi.Migrations
                         .HasDefaultValue(0)
                         .HasColumnName("attempts");
 
+                    b.Property<string>("CompletionReason")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("completion_reason");
+
                     b.Property<string>("ContentType")
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)")

@@ -437,6 +437,126 @@ namespace FamilyVaultApi.IntegrationTests.Http
             items.FindIndex(c => c.ChargeId == second.ChargeId).Should().BeLessThan(items.FindIndex(c => c.ChargeId == first.ChargeId));
         }
 
+        // ---------- Estado do documento ----------
+
+        [Fact]
+        public async Task DocumentStatus_PendingDocument_ShouldBeProcessing()
+        {
+            var (_, user) = await _api.UserClientAsync(0);
+            var documentId = await UploadDocumentAsync(user, PdfBytes(NewMarker()));
+
+            var status = await GetDocumentStatusAsync(user, documentId);
+
+            status.State.Should().Be("Processing");
+            status.Source.Should().Be("Upload");
+            status.ChargeId.Should().BeNull();
+            status.FailureReason.Should().BeNull();
+        }
+
+        [Fact]
+        public async Task DocumentStatus_DocumentWithCharge_ShouldBeChargeWithIdAndStatus()
+        {
+            var (_, user) = await _api.UserClientAsync(0);
+            var charge = await NewPendingChargeAsync(user);
+
+            var status = await GetDocumentStatusAsync(user, charge.DocumentId);
+
+            status.State.Should().Be("Charge");
+            status.ChargeId.Should().Be(charge.ChargeId);
+            status.ChargeStatus.Should().Be("PendingReview");
+        }
+
+        [Fact]
+        public async Task DocumentStatus_NotACharge_ShouldBeNotACharge_AlsoWithoutStoredReason()
+        {
+            var (_, user) = await _api.UserClientAsync(0);
+            var marker = NewMarker();
+            Extractor.Returns(marker, new ChargeExtractionResult { IsCharge = false });
+            var documentId = await UploadDocumentAsync(user, PdfBytes(marker));
+            await ProcessAllAsync();
+
+            (await GetDocumentStatusAsync(user, documentId)).State.Should().Be("NotACharge");
+
+            // Documento antigo: terminou Done sem charge antes de o motivo existir
+            await UpdateDocumentAsync(documentId, d => d.CompletionReason = null);
+            (await GetDocumentStatusAsync(user, documentId)).State.Should().Be("NotACharge");
+        }
+
+        [Fact]
+        public async Task DocumentStatus_SameBarcodeTwice_ShouldBeDuplicate()
+        {
+            var (_, user) = await _api.UserClientAsync(0);
+            var barcode = BankLine(Seed());
+            var markerA = NewMarker();
+            var markerB = NewMarker();
+            Extractor.Returns(markerA, Charge(markerA, 100m, DueIn(9), barcode, ExpenseCategoryId));
+            Extractor.Returns(markerB, Charge(markerB, 100m, DueIn(9), barcode, ExpenseCategoryId));
+            await UploadDocumentAsync(user, PdfBytes(markerA));
+            await ProcessAllAsync();
+            var docB = await UploadDocumentAsync(user, PdfBytes(markerB));
+            await ProcessAllAsync();
+
+            var status = await GetDocumentStatusAsync(user, docB);
+
+            status.State.Should().Be("Duplicate");
+            status.ChargeId.Should().BeNull();
+        }
+
+        [Fact]
+        public async Task DocumentStatus_FailedDocument_ShouldBeFailedWithReason()
+        {
+            var (_, user) = await _api.UserClientAsync(0);
+            var marker = NewMarker();
+            Extractor.Throws(marker, new ChargeExtractionException("Imagem ilegível."));
+            var documentId = await UploadDocumentAsync(user, PdfBytes(marker));
+            await ProcessAllAsync();
+
+            var status = await GetDocumentStatusAsync(user, documentId);
+
+            status.State.Should().Be("Failed");
+            status.FailureReason.Should().Be("Imagem ilegível.");
+            status.PasswordAttemptsRemaining.Should().BeNull();
+        }
+
+        [Fact]
+        public async Task DocumentStatus_PasswordRequired_ShouldShowReasonAndAttemptsRemaining()
+        {
+            var (_, user) = await _api.UserClientAsync(0);
+            var documentId = await UploadDocumentAsync(user, PdfBytes(NewMarker()));
+            await UpdateDocumentAsync(documentId, d =>
+            {
+                d.Status = InboundDocumentStatus.PasswordRequired;
+                d.FailureReason = "Imagem ilegível.";
+                d.PasswordAttempts = 2;
+            });
+
+            var status = await GetDocumentStatusAsync(user, documentId);
+
+            status.State.Should().Be("PasswordRequired");
+            status.FailureReason.Should().Be("Imagem ilegível.");
+            status.PasswordAttemptsRemaining.Should().Be(3);
+        }
+
+        [Fact]
+        public async Task DocumentStatus_OfAnotherUser_ShouldBeForbiddenEvenForAdministrator()
+        {
+            var (_, owner) = await _api.UserClientAsync(0);
+            var (_, other) = await _api.UserClientAsync(1);
+            var admin = await _api.AdminClientAsync();
+            var documentId = await UploadDocumentAsync(owner, PdfBytes(NewMarker()));
+
+            (await other.GetAsync($"/api/charge/documents/{documentId}")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+            (await admin.GetAsync($"/api/charge/documents/{documentId}")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        }
+
+        [Fact]
+        public async Task DocumentStatus_UnknownId_ShouldReturnNotFound()
+        {
+            var (_, user) = await _api.UserClientAsync(0);
+
+            (await user.GetAsync("/api/charge/documents/99999999")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        }
+
         // ---------- Processamento ----------
 
         [Fact]
@@ -454,6 +574,7 @@ namespace FamilyVaultApi.IntegrationTests.Http
             var document = await GetDocumentAsync(documentId);
             document.Status.Should().Be(InboundDocumentStatus.Done);
             document.TemporaryContent.Should().BeNull();
+            document.CompletionReason.Should().Be(InboundDocumentCompletionReason.NotACharge);
             Extractor.CallsFor(marker).Should().Be(1);
         }
 
@@ -518,6 +639,7 @@ namespace FamilyVaultApi.IntegrationTests.Http
             requeued.Status.Should().Be(InboundDocumentStatus.Pending);
             requeued.Attempts.Should().Be(0);
             requeued.FailureReason.Should().BeNull();
+            requeued.CompletionReason.Should().BeNull();
             requeued.TemporaryContent.Should().NotBeNull();
             (await FailuresAsync(user)).Should().NotContain(f => f.DocumentId == documentId);
 
@@ -718,7 +840,9 @@ namespace FamilyVaultApi.IntegrationTests.Http
             docB.Should().NotBe(docA);
             var charges = (await ListAsync(user)).Where(c => c.Barcode == barcode).ToList();
             charges.Should().ContainSingle().Which.DocumentId.Should().Be(docA);
-            (await GetDocumentAsync(docB)).Status.Should().Be(InboundDocumentStatus.Done);
+            var duplicate = await GetDocumentAsync(docB);
+            duplicate.Status.Should().Be(InboundDocumentStatus.Done);
+            duplicate.CompletionReason.Should().Be(InboundDocumentCompletionReason.DuplicateBarcode);
         }
 
         [Fact]
@@ -819,6 +943,22 @@ namespace FamilyVaultApi.IntegrationTests.Http
             var processed = 0;
             while (await processor.ProcessNextAsync(CancellationToken.None))
                 (++processed).Should().BeLessThan(500, because: "o processamento deve esgotar a fila");
+        }
+
+        private static async Task<DocumentStatusData> GetDocumentStatusAsync(HttpClient client, int documentId)
+        {
+            var response = await client.GetAsync($"/api/charge/documents/{documentId}");
+            response.StatusCode.Should().Be(HttpStatusCode.OK);
+            return (await response.ReadEnvelopeAsync<DocumentStatusData>()).Data!;
+        }
+
+        private async Task UpdateDocumentAsync(int documentId, Action<InboundDocument> change)
+        {
+            using var scope = _api.Factory.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<DatabaseContext>();
+            var document = await db.InboundDocuments.SingleAsync(d => d.InboundDocumentId == documentId);
+            change(document);
+            await db.SaveChangesAsync();
         }
 
         private async Task<InboundDocument> GetDocumentAsync(int documentId)
@@ -924,6 +1064,10 @@ namespace FamilyVaultApi.IntegrationTests.Http
         private sealed record UploadData(int DocumentId);
 
         private sealed record LoginData(string Token);
+
+        private sealed record DocumentStatusData(
+            int DocumentId, string Source, string? Sender, DateTime ReceivedAt, string State,
+            int? ChargeId, string? ChargeStatus, string? FailureReason, int? PasswordAttemptsRemaining);
 
         private sealed record PagedData<T>(int TotalCount, List<T> Items);
 

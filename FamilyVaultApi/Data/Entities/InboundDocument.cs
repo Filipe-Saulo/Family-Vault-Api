@@ -16,6 +16,8 @@ namespace FamilyVaultApi.Data.Entities
         public InboundDocumentStatus Status { get; set; }
         public int Attempts { get; set; }
         public string? FailureReason { get; set; }
+        // Só no Done sem charge: por que terminou assim (nulo nos documentos antigos)
+        public InboundDocumentCompletionReason? CompletionReason { get; set; }
         public byte[]? TemporaryContent { get; set; }
         public string? ContentType { get; set; }
         public DateTime? ProcessingStartedAt { get; set; }

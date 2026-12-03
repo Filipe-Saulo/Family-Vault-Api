@@ -72,6 +72,13 @@ namespace FamilyVaultApi.Controllers
             return Ok(ApiResponse<PagedResult<ChargeFailureResponseDto>>.Ok(result));
         }
 
+        [HttpGet("documents/{documentId:int}")]
+        public async Task<ActionResult<ApiResponse<ChargeDocumentStatusResponseDto>>> GetDocumentStatus(int documentId)
+        {
+            var result = await _chargeService.GetDocumentStatusAsync(documentId, User);
+            return Ok(ApiResponse<ChargeDocumentStatusResponseDto>.Ok(result));
+        }
+
         [HttpPost("{id:int}/confirm")]
         public async Task<ActionResult<ApiResponse<TransactionResponseDto>>> Confirm(int id, [FromBody] ConfirmChargeDto dto)
         {
