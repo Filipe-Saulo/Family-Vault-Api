@@ -326,6 +326,29 @@ docker run --rm --network host -e ConnectionStrings__DefaultConnection="<connect
 Container probes should use `/health/live`: `/health` opens a database connection, which would keep the serverless
 Azure SQL awake (and spend its free monthly quota).
 
+## Known trade-offs
+
+This is a portfolio project meant to run at zero cost, and some choices follow from that. Each one is deliberate,
+with the path a production system would take:
+
+- **Bill import worker inside the API.** `ChargeProcessingWorker` is a `BackgroundService` in the API process, woken
+  by a 10 s timer, and the Container App scales to zero. So documents are only processed while the API is awake (any
+  request wakes it, and a scan always starts with one); work left halfway is safe in the database and resumes on the
+  next wake-up. Kept always on, it would cost roughly US$ 10-15/month for the container, and the database polling
+  every 10 s would keep the serverless Azure SQL from ever pausing, which moves it off the free tier. In production
+  the same code would run as a scheduled Container Apps Job on a provisioned database, and later behind a message
+  queue (Service Bus, scaled 0 to N by KEDA) fed by Gmail push notifications (`watch` + Pub/Sub) instead of polling.
+- **The database is the queue.** `inbound_documents` works as a job queue: a document is claimed with a conditional
+  `UPDATE ... WHERE Status = Pending`, retried 3 times 60 s apart and reset when stuck for 10 min. No broker to run or
+  pay for; the claim keeps it correct with several workers. The Gmail scan itself is picked with a plain read, which
+  is safe only because the API runs with a maximum of 1 replica; scaling out would need the same conditional claim
+  there.
+- **Clients poll for progress.** `POST /api/gmail/scans` answers 202 with the scan id and the app polls
+  `GET /api/gmail/scans/{id}` every 3 s for at most 2 minutes (asynchronous request-reply). It is bounded and only
+  runs with the screen open; at scale, push (FCM) or server-sent events would replace it.
+- **Cold starts.** Scaling to zero means the first request after a quiet period takes a few seconds (the login
+  screens say so). A minimum of 1 replica removes it, at the cost above.
+
 ## Technologies
 
 - .NET 8, C#
