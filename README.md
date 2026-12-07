@@ -7,7 +7,7 @@ The backend of **Family Vault**, a family finance tracker where bills are read b
 | | |
 |---|---|
 | **Live demo** | [familyvault.filipesaulo.com.br](https://familyvault.filipesaulo.com.br) — read-only demo account `demo@familyvault.filipesaulo.com.br` / `Demo@Vault2026` (also on the login screen) |
-| **Video** | [8-minute walkthrough of the app and the panel](https://youtu.be/5lFzfAay-uk) |
+| **Video** | [8-minute walkthrough of the app and the panel](https://youtu.be/L8fWF9lsuII) |
 | **Case study** | [filipesaulo.com.br](https://filipesaulo.com.br) |
 
 > The demo runs on a free tier that scales to zero: the first request after a quiet period takes a few seconds, then it is fast.
