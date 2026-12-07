@@ -10,7 +10,7 @@ The backend of **Family Vault**, a family finance tracker where bills are read b
 | **Video** | [8-minute walkthrough of the app and the panel](https://youtu.be/L8fWF9lsuII) |
 | **Case study** | [filipesaulo.com.br](https://filipesaulo.com.br) |
 
-> The demo runs on a free tier that scales to zero: the first request after a quiet period takes a few seconds, then it is fast.
+> The demo runs on a free tier that scales to zero: the first request after a quiet period can take a minute or more, then it is fast.
 
 <p>
 <a href="docs/screenshots/app-bill-review.jpg"><img src="docs/screenshots/app-bill-review.jpg" alt="Bills read from Gmail, each with amount, due date, suggested category and Approve and Review buttons" width="200"></a>
@@ -45,7 +45,7 @@ flowchart LR
 **AI with a human in the loop**
 
 - **Bills from Gmail or from a photo/PDF**: a background worker sends each document to Claude, which extracts issuer, amount, due date, payment line and a suggested category. The result waits in a review list; only the user's approval creates the expense
-- **Model output is never trusted as is**: the payment line, amount, date and category are validated in code, and documents and e-mail bodies are treated as third-party text. An eval suite of **41 fictional cases** (bills, non-bills, illegible scans and prompt-injection attempts) compares models and runs on demand in GitHub Actions
+- **Model output is never trusted as is**: the payment line, amount, date and category are validated in code, and documents and e-mail bodies are treated as third-party text. An eval suite of **31 fictional cases** (bills, non-bills, illegible scans and prompt-injection attempts) compares models and runs on demand in GitHub Actions
 - **Password-protected PDFs**: tries the password saved for that sender, then the e-mail body, and only then asks the user for the password or the amount
 - **Duplicate detection** between pending bills and against expenses already recorded; it only warns, nothing is discarded on its own
 - **Voice entry**: speech is transcribed on the phone, the API turns the text into proposed transactions or recurring entries, and nothing is saved until the user confirms each card
@@ -219,7 +219,7 @@ There is no lint step; `dotnet build` is the static check (also run by CI).
 
 ### Evals
 
-`FamilyVaultApi.Evals` measures the real extractor against 41 fictional documents: field accuracy on bills, classification of documents that are not bills, illegible scans (the model must not invent values) and prompt injection through the document or the e-mail body. It calls the real model and costs money, so it is not part of `dotnet test`: it runs by hand locally or through the manual `Evals` workflow in GitHub Actions, which compares models side by side. The production model (`Ai:Model`) was chosen from these results. Details in [`FamilyVaultApi.Evals/README.md`](FamilyVaultApi.Evals/README.md) (in Portuguese).
+`FamilyVaultApi.Evals` measures the real extractor against 31 fictional documents: field accuracy on bills, classification of documents that are not bills, illegible scans (the model must not invent values) and prompt injection through the document or the e-mail body. It calls the real model and costs money, so it is not part of `dotnet test`: it runs by hand locally or through the manual `Evals` workflow in GitHub Actions, which compares models side by side. The production model (`Ai:Model`) was chosen from these results. Details in [`FamilyVaultApi.Evals/README.md`](FamilyVaultApi.Evals/README.md) (in Portuguese).
 
 ## CI/CD
 
@@ -267,7 +267,7 @@ with the path a production system would take:
 - **Clients poll for progress.** `POST /api/gmail/scans` answers 202 with the scan id and the app polls
   `GET /api/gmail/scans/{id}` every 3 s for at most 2 minutes (asynchronous request-reply). It is bounded and only
   runs with the screen open; at scale, push (FCM) or server-sent events would replace it.
-- **Cold starts.** Scaling to zero means the first request after a quiet period takes a few seconds (the login
+- **Cold starts.** Scaling to zero means the first request after a quiet period can take a minute or more (the login
   screens say so). A minimum of 1 replica removes it, at the cost above.
 
 ## Technologies
