@@ -12,6 +12,14 @@ The backend of **Family Vault**, a family finance tracker where bills are read b
 
 > The demo runs on a free tier that scales to zero: the first request after a quiet period takes a few seconds, then it is fast.
 
+<p>
+<a href="docs/screenshots/app-bill-review.jpg"><img src="docs/screenshots/app-bill-review.jpg" alt="Bills read from Gmail, each with amount, due date, suggested category and Approve and Review buttons" width="200"></a>
+<a href="docs/screenshots/app-ai-review.jpg"><img src="docs/screenshots/app-ai-review.jpg" alt="Review screen with the entries proposed by the AI and Discard, Edit and Save buttons" width="200"></a>
+<a href="docs/screenshots/web-dashboard.jpg"><img src="docs/screenshots/web-dashboard.jpg" alt="Dashboard with income, expenses and balance cards and totals by category" width="420"></a>
+</p>
+
+In the app, bills read from Gmail wait for approval and AI proposals are saved only after review; on the right, the admin panel. More screens in the [app](https://github.com/Filipe-Saulo/family-vault-app) and [web](https://github.com/Filipe-Saulo/Family-Vault-Web) repositories.
+
 ```mermaid
 flowchart LR
     App["Mobile app (Expo)"] -->|"/api/app/*"| API
