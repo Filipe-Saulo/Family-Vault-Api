@@ -81,21 +81,29 @@ Bill import is asynchronous. An upload or a Gmail scan answers 202 and stores th
 
 - [.NET 8 SDK](https://dotnet.microsoft.com/en-us/download/dotnet/8.0)
 - [Docker](https://docs.docker.com/get-docker/) for the local SQL Server 2022 (`docker-compose.yml`)
+- The EF Core command-line tool, for the migrations: `dotnet tool install --global dotnet-ef --version 8.*`
 
 ## Getting Started
 
 ### Quickstart
 
-From the clone to a running API. Only two settings are required: the connection string and the JWT signing key.
-Both live in user-secrets, never in `appsettings.json`.
+Two steps from the clone to a running API. Only two settings are required: the connection string and the JWT
+signing key. Both live in user-secrets, never in `appsettings.json`.
+
+**1. Database.** Copy the template, set `MSSQL_SA_PASSWORD` in `.env` (8+ characters, with upper case, lower case,
+a digit and a symbol) and only then start the container, which refuses an empty password:
 
 ```bash
 git clone https://github.com/Filipe-Saulo/Family-Vault-Api.git
 cd Family-Vault-Api
-
-cp .env.example .env          # then set MSSQL_SA_PASSWORD (8+ chars, upper, lower, digit and symbol)
+cp .env.example .env
+# edit .env, then:
 docker compose up -d          # local SQL Server 2022
+```
 
+**2. Configure and run.** Replace the two placeholders:
+
+```bash
 dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=localhost,1433;Database=FamilyVault;User Id=sa;Password=<same password>;TrustServerCertificate=True" --project FamilyVaultApi
 dotnet user-secrets set "JwtSettings:Key" "<32+ characters>" --project FamilyVaultApi
 
@@ -162,6 +170,9 @@ IDs below (the web client ID, which the native SDK uses as audience, and the iOS
 dotnet user-secrets set "GoogleSignIn:ClientIds:0" "<web client id>.apps.googleusercontent.com" --project FamilyVaultApi
 dotnet user-secrets set "GoogleSignIn:ClientIds:1" "<ios client id>.apps.googleusercontent.com" --project FamilyVaultApi
 ```
+
+**Gmail bill import.** It needs `Gmail:ClientId`, `Gmail:ClientSecret` and `Gmail:TokenEncryptionKey`; the full list
+of keys, in environment-variable form, is in [`deploy/api.env.example`](deploy/api.env.example).
 
 ## Endpoints
 
