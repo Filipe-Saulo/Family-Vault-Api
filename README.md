@@ -81,27 +81,44 @@ Bill import is asynchronous. An upload or a Gmail scan answers 202 and stores th
 
 - [.NET 8 SDK](https://dotnet.microsoft.com/en-us/download/dotnet/8.0)
 - [Docker](https://docs.docker.com/get-docker/) for the local SQL Server 2022 (`docker-compose.yml`)
+- The EF Core command-line tool, for the migrations: `dotnet tool install --global dotnet-ef --version 8.*`
 
 ## Getting Started
 
-1. Clone the repository:
+### Quickstart
+
+Two steps from the clone to a running API. Only two settings are required: the connection string and the JWT
+signing key. Both live in user-secrets, never in `appsettings.json`.
+
+**1. Database.** Copy the template, set `MSSQL_SA_PASSWORD` in `.env` (8+ characters, with upper case, lower case,
+a digit and a symbol) and only then start the container, which refuses an empty password:
 
 ```bash
 git clone https://github.com/Filipe-Saulo/Family-Vault-Api.git
 cd Family-Vault-Api
+cp .env.example .env
+# edit .env, then:
+docker compose up -d          # local SQL Server 2022
 ```
 
-2. Start the local SQL Server and point the API at it. The `sa` password lives in `.env` (git-ignored; template in
-   `.env.example`), and the connection string in user-secrets, never in `appsettings.json`:
+**2. Configure and run.** Replace the two placeholders:
 
 ```bash
-cp .env.example .env          # then set MSSQL_SA_PASSWORD (8+ chars, upper, lower, digit and symbol)
-docker compose up -d
-cd FamilyVaultApi
-dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=localhost,1433;Database=FamilyVault;User Id=sa;Password=<same password>;TrustServerCertificate=True"
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=localhost,1433;Database=FamilyVault;User Id=sa;Password=<same password>;TrustServerCertificate=True" --project FamilyVaultApi
+dotnet user-secrets set "JwtSettings:Key" "<32+ characters>" --project FamilyVaultApi
+
+dotnet ef database update --project FamilyVaultApi
+dotnet run --project FamilyVaultApi
 ```
 
-   JWT settings in `appsettings.json` (the key is not versioned, see below):
+Swagger UI (Development environment only): `http://localhost:5090/swagger`.
+
+Notes on the steps above:
+
+- **`.env`** is git-ignored (template in `.env.example`) and holds only the `sa` password of the local SQL Server.
+- **JWT key**: the API refuses to start if `JwtSettings:Key` is missing or has fewer than 32 bytes. Outside
+  development, use the `JwtSettings__Key` environment variable. The other JWT settings are versioned in
+  `appsettings.json`:
 
 ```json
 "JwtSettings": {
@@ -111,65 +128,51 @@ dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=localhost,
 }
 ```
 
-   The JWT signing key is not versioned. The API refuses to start if `JwtSettings:Key` is missing or has fewer than
-   32 bytes. In development, set it with user-secrets; in other environments, use the `JwtSettings__Key` environment variable:
+- **Migrations**: the API never migrates at startup. `dotnet ef` builds the context through
+  `Data/DesignTimeDbContextFactory.cs`, so it only needs the connection string (user-secrets or
+  `ConnectionStrings__DefaultConnection`), not the JWT key or the SMS/e-mail credentials.
+- **Launch profile**: `dotnet run` uses the `http` profile (`http://localhost:5090`), which is what the mobile app
+  needs: under the `https` profile (`--launch-profile https`) `UseHttpsRedirection` answers the app's `http://` calls
+  with a 307 to `https://localhost:7072`, which the device does not follow, and the app shows "Sem conexão com o
+  servidor". With the `http` profile, start the web panel with its proxy pointed at it:
+  `VITE_API_PROXY_TARGET=http://localhost:5090` (its default is `https://localhost:7072`). Under the `https` profile
+  Swagger is also at `https://localhost:7072/swagger`.
+
+### Optional settings
+
+The API starts without any of these; each one turns on a feature. All of them go in user-secrets, never in
+`appsettings.json`.
+
+**First Administrator.** The account is created at startup when no Administrator exists, so it is only needed on an
+empty database. Without it the API still runs, but there is no Administrator to sign in to the web panel:
 
 ```bash
-cd FamilyVaultApi
-dotnet user-secrets set "JwtSettings:Key" "<32+ characters>"
+dotnet user-secrets set "AdminSeed:Email" "admin@example.com" --project FamilyVaultApi
+dotnet user-secrets set "AdminSeed:Password" "ChangeMe123" --project FamilyVaultApi
 ```
 
-3. Configure the first Administrator (only needed on an empty database; the account is created at startup when no
-   Administrator exists). Use user-secrets, never `appsettings.json`:
+Public sign-up (`POST /api/register`) only creates regular users, by phone or e-mail confirmed with a code; further
+Administrators are created by an Administrator through `POST /api/User`.
+
+**AI bill reading (Claude).** Without the Anthropic key the API still accepts uploads, but the documents stay
+`Pending`. The model is `Ai:Model` in `appsettings.json`, chosen by the evals in `FamilyVaultApi.Evals` (see its
+README):
 
 ```bash
-cd FamilyVaultApi
-dotnet user-secrets set "AdminSeed:Email" "admin@example.com"
-dotnet user-secrets set "AdminSeed:Password" "ChangeMe123"
+dotnet user-secrets set "Ai:ApiKey" "<anthropic key>" --project FamilyVaultApi
 ```
 
-Public sign-up (`POST /api/register`) only creates regular users, by phone or e-mail confirmed with a code; further Administrators are created by an
-Administrator through `POST /api/User`.
-
-   Optional: to read uploaded bills with the AI (Claude), set the Anthropic key the same way. Without it the API
-   still accepts uploads, but the documents stay `Pending`. The model is `Ai:Model` in `appsettings.json`, chosen by
-   the evals in `FamilyVaultApi.Evals` (see its README):
+**Google sign-in for the app** (`POST /api/app/google`). It accepts ID tokens whose `aud` is one of the OAuth client
+IDs below (the web client ID, which the native SDK uses as audience, and the iOS one). Without them the route answers
+503. Env vars elsewhere: `GoogleSignIn__ClientIds__0`, `GoogleSignIn__ClientIds__1`.
 
 ```bash
-cd FamilyVaultApi
-dotnet user-secrets set "Ai:ApiKey" "<anthropic key>"
+dotnet user-secrets set "GoogleSignIn:ClientIds:0" "<web client id>.apps.googleusercontent.com" --project FamilyVaultApi
+dotnet user-secrets set "GoogleSignIn:ClientIds:1" "<ios client id>.apps.googleusercontent.com" --project FamilyVaultApi
 ```
 
-   Optional: Google sign-in for the app (`POST /api/app/google`) accepts ID tokens whose `aud` is one of the OAuth
-   client IDs below (the web client ID, which the native SDK uses as audience, and the iOS one). Without them the
-   route answers 503. Env vars elsewhere: `GoogleSignIn__ClientIds__0`, `GoogleSignIn__ClientIds__1`.
-
-```bash
-cd FamilyVaultApi
-dotnet user-secrets set "GoogleSignIn:ClientIds:0" "<web client id>.apps.googleusercontent.com"
-dotnet user-secrets set "GoogleSignIn:ClientIds:1" "<ios client id>.apps.googleusercontent.com"
-```
-
-4. Apply database migrations (the API never migrates at startup). `dotnet ef` builds the context through
-   `Data/DesignTimeDbContextFactory.cs`, so it only needs the connection string (user-secrets or
-   `ConnectionStrings__DefaultConnection`), not the JWT key or the SMS/e-mail credentials:
-
-```bash
-dotnet ef database update --project FamilyVaultApi
-```
-
-5. Run the API:
-
-```bash
-dotnet run --project FamilyVaultApi
-```
-
-This uses the `http` profile (`http://localhost:5090`), which is what the mobile app needs: under the `https` profile (`--launch-profile https`) `UseHttpsRedirection` answers the app's `http://` calls with a 307 to `https://localhost:7072`, which the device does not follow, and the app shows "Sem conexão com o servidor". With the `http` profile, start the web panel with its proxy pointed at it: `VITE_API_PROXY_TARGET=http://localhost:5090` (its default is `https://localhost:7072`).
-
-6. Access Swagger UI (Development environment only):
-
-- `http://localhost:5090/swagger`
-- `https://localhost:7072/swagger`
+**Gmail bill import.** It needs `Gmail:ClientId`, `Gmail:ClientSecret` and `Gmail:TokenEncryptionKey`; the full list
+of keys, in environment-variable form, is in [`deploy/api.env.example`](deploy/api.env.example).
 
 ## Endpoints
 
